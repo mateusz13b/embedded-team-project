@@ -34,6 +34,14 @@
 #include "aiTestUtility.h"
 
 /* USER CODE BEGIN includes */
+ typedef enum {
+     CMD_DOPREDU = 0,
+     CMD_DOZADU  = 1,
+     CMD_VLAVO   = 2,
+     CMD_VPRAVO  = 3,
+     CMD_UNKNOWN = 4,
+     CMD_NOISE   = 5
+ } voice_cmd_t;
 /* USER CODE END includes */
 
 /* Storage -------------------------------------------------------------------*/
@@ -205,6 +213,11 @@ int acquire_and_process_data()
   }
 
   */
+
+	int8_t *in_buf = (int8_t *)stai_input[0];
+	if(in_buf != NULL){
+		//funtion from Katya
+	}
   return 0;
   /* USER CODE END acquire_and_process_data */
 }
@@ -219,6 +232,32 @@ int post_process()
   }
 
   */
+
+
+	const int num_classes = 6;
+	const int8_t *out_buf = (const int8_t *)stai_output[0];
+	if (out_buf == NULL) {
+	        last_cmd = CMD_NOISE;
+	        return -1;
+	}
+
+	int best_idx = 0;
+	int8_t best_val = out_buf[0];
+
+	for (int i = 1; i < num_classes; i++) {
+	    if (out_buf[i] > best_val) {
+	       best_val = out_buf[i];
+	       best_idx = i;
+	    }
+	}
+
+	const int8_t min_confidence = 20;
+	if (best_val < min_confidence) {
+	    last_cmd = CMD_NOISE;
+	    return 0;
+	}
+
+  last_cmd = (voice_cmd_t)best_idx;
   return 0;
   /* USER CODE END post_process */
 }
