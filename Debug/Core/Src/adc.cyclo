@@ -1,0 +1,14 @@
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:3340:22:LL_ADC_REG_SetTriggerEdge	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:3619:22:LL_ADC_REG_SetSequencerRanks	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:4823:22:LL_ADC_SetChannelSamplingTime	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:4973:22:LL_ADC_SetChannelSingleDiff	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:5779:22:LL_ADC_EnableInternalRegulator	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:588:22:LL_DMA_SetDataTransferDirection	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:637:22:LL_DMA_SetMode	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:682:22:LL_DMA_SetPeriphIncMode	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:727:22:LL_DMA_SetMemoryIncMode	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:773:22:LL_DMA_SetPeriphSize	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:820:22:LL_DMA_SetMemorySize	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:868:22:LL_DMA_SetChannelPriorityLevel	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_bus.h:285:22:LL_AHB1_GRP1_EnableClock	1
+../Core/Src/adc.c:28:6:MX_ADC1_Init	2
