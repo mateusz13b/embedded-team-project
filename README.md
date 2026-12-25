@@ -1,111 +1,77 @@
-# Rozpoznávanie hlasových povelov pomocou STM32 a TinyML
+# Audio acquisition – vetva `audio_branch`
 
-## 1. Cieľ projektu
+Časť tímového projektu (rozpoznávanie hlasových povelov na STM32). Táto vetva zabezpečuje **snímanie zvuku z mikrofónu**, jeho prevod na 16 kHz / 16-bit PCM a posielanie do PC cez UART (zber datasetu).
 
-Cieľom projektu je vytvoriť embedded zariadenie, ktoré pomocou mikrofónu rozpozná štyri hlasové povely:
+## Hardvér
 
-- **Dopredu** – ↑
-- **Dozadu** – ↓
-- **Vľavo** – ←
-- **Vpravo** – →
+| Súčiastka | Model |
+|---|---|
+| Doska | NUCLEO-F303K8 (STM32F303K8T6, 64 KB Flash, 12 KB RAM) |
+| Mikrofón | MAX9814 – elektretový mikrofón s AGC zosilňovačom, analógový výstup |
+| Tlačidlo | bežné tlačidlo (push button) |
 
-Rozpoznávanie bude prebiehať priamo na mikrokontroléri STM32 pomocou malej neurónovej siete TinyML, bez potreby internetového pripojenia.
+## Zapojenie
 
-Systém musí okrem podporovaných povelov rozpoznať aj neznáme slová, hluk a ticho. V takom prípade nesmie zobraziť nesprávny smer.
+| Odkiaľ | Kam (Nucleo) | Pin MCU | Funkcia |
+|---|---|---|---|
+| MAX9814 **Out** | **A0** | PA0 | ADC1_IN1 – analógový signál |
+| MAX9814 **Vdd** | **3V3** | – | napájanie (3,3 V, aby výstup ostal v rozsahu ADC 0–3,3 V) |
+| MAX9814 **GND** | **GND** | – | spoločná zem |
+| MAX9814 **Gain**, **AR** | nezapojené | – | Gain voľný → zosilnenie 60 dB (podľa potlače na module) |
+| Tlačidlo – strana 1 | **D2** | PA12 | GPIO vstup s pull-up |
+| Tlačidlo – strana 2 | **GND** | – | stlačenie stiahne PA12 na 0 |
+| UART | cez USB (ST-LINK VCP) | PA2 (TX), PA15 (RX) | USART2 – prepojené na doske, bez káblov |
 
-## 2. Navrhovaný hardvér
+Mapovanie pinov Nucleo ↔ MCU podľa používateľskej príručky UM1956 (Nucleo-32).
 
-| Komponent | Odporúčaný model | Účel |
-|---|---|---|
-| Vývojová doska | **NUCLEO-H743ZI2** | Hlavná riadiaca jednotka systému |
-| Mikrokontrolér | **STM32H743ZIT6** | Spracovanie zvuku a spúšťanie neurónovej siete |
-| Mikrofónová doska | **X-NUCLEO-CCA02M2** | Digitálny MEMS mikrofón s rozhraním PDM |
-| Mikrofón | **MP34DT06J** | Zachytávanie hlasových povelov |
-| Displej | **OLED SSD1306, 128×64, I²C, 0,96"** | Zobrazenie smerových šípok |
-| Stavový LED | **Kingbright WP59EGW/CA** alebo bežný LED 5 mm | Indikácia stavu zariadenia |
-| Rezistor | **330 Ω** | Obmedzenie prúdu LED |
-| Prepojovacie vodiče | Dupont vodiče | Prepojenie modulov |
-| Napájanie/programovanie | USB kábel | Napájanie dosky a nahrávanie programu |
-| Montáž | Nepájivé kontaktné pole | Jednoduché zapojenie komponentov |
+## Krok 1 – Projekt v CubeMX a UART
 
-Doska NUCLEO-H743ZI2 obsahuje integrovaný programátor a debugger ST-LINK, preto nie je potrebný samostatný programátor.
+**Nastavenia (.ioc):**
+- Toolchain: STM32CubeIDE, všetky drivery **LL** (RCC, GPIO, DMA, ADC, USART), generovanie párov `.c/.h` pre periférie.
+- **Hodiny:** HSI 8 MHz → /2 → PLL ×16 = **64 MHz** SYSCLK; AHB /1 = 64 MHz; APB1 /2 = **32 MHz** (max. 36 MHz); časovače APB1 = 64 MHz; APB2 = 64 MHz.
+- **SYS:** Debug = Serial Wire (PA13/PA14 vyhradené pre ST-LINK).
+- **USART2:** Asynchronous, **921600 Bd**, 8N1, bez flow control. PA2 = TX, PA15 = RX (AF7).
+  - Prečo 921600: zvuk 16 000 vzoriek/s × 2 B × 10 bitov (8 dát + štart + stop) ≈ 320 kbit/s → 115200 nestačí.
+- **ADC1:** kanál IN1 na PA0 (pripravené pre ďalšie kroky).
 
-### Navrhované rozhrania mikrokontroléra
-
-- **SAI alebo DFSDM + DMA** – príjem zvuku z digitálneho mikrofónu;
-- **I²C** – komunikácia s OLED displejom;
-- **GPIO** – ovládanie stavového LED;
-- **UART/USB** – diagnostika a odosielanie údajov do počítača;
-- **Flash a RAM** – uloženie programu, zvukových bufferov a neurónovej siete;
-- **Timer** – meranie času spracovania a reakčného času.
-
-## 3. Spracovanie signálu
-
-```text
-Mikrofón
-   ↓
-PDM zvukový signál
-   ↓
-SAI/DFSDM + DMA
-   ↓
-PCM zvuk, 16 kHz
-   ↓
-MFCC alebo spektrogram
-   ↓
-TinyML neurónová sieť
-   ↓
-Rozpoznaný povel
-   ↓
-OLED displej a stavový LED
+**Kód:** v `usart.c` funkcia na odoslanie reťazca – čaká na príznak **TXE** (vysielací register prázdny) a zapíše bajt do **TDR**:
+```c
+void usart2_send_string(const char *str)
+{
+    while (*str)
+    {
+        while (!LL_USART_IsActiveFlag_TXE(USART2));
+        LL_USART_TransmitData8(USART2, *str++);
+    }
+}
 ```
 
-Neurónová sieť bude mať šesť výstupných kategórií: dopredu, dozadu, vľavo, vpravo, neznáme slovo a hluk alebo ticho.
+**Overenie:** v `main.c` sa každých 500 ms posiela `hello mic\r\n`. Terminál (Serial Oscilloscope, COM port ST-LINK, **921600 Bd**):
 
-## 4. Rozdelenie práce medzi troch členov
+![hello mic](docs/hello_mic.png)
 
-### Člen 1 (Ekaterina Sokolova) – Získavanie zvuku a periférie STM32
+## Krok 2 – Tlačidlo
 
-- nakonfigurovať STM32 v STM32CubeMX;
-- nastaviť SAI alebo DFSDM;
-- implementovať príjem PDM dát z mikrofónu;
-- nastaviť DMA a dvojitý zvukový buffer;
-- konvertovať PDM signál na PCM;
-- zabezpečiť vzorkovanie s frekvenciou 16 kHz;
-- testovať kvalitu zaznamenaného signálu;
-- odosielať diagnostické údaje cez UART alebo USB.
+**Nastavenia (.ioc):** PA12 → **GPIO_Input**, **Pull-up**.
+Pull-up drží pin v log. 1, keď je tlačidlo uvoľnené (inak by vstup „visel vo vzduchu“). Stlačenie spojí PA12 s GND → log. 0.
 
-### Člen 2 (Matvii Boltian) – Dataset a neurónová sieť TinyML
+**Kód** (`main.c`, `USER CODE BEGIN 3`):
+```c
+if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))
+{
+    usart2_send_string("pressed\r\n");
+    LL_mDelay(200);   // ochrana proti zákmitom (debounce)
+}
+```
+`LL_GPIO_IsInputPinSet()` je z LL knižnice (`stm32f3xx_ll_gpio.h`) – číta vstupný register **GPIOx->IDR** a vráti 1, ak je pin v log. 1. Negácia `!` → podmienka platí pri stlačení.
 
-- nahrať hlasové povely od viacerých osôb;
-- pripraviť nahrávky neznámych slov, hluku a ticha;
-- rozdeliť dataset na trénovaciu, validačnú a testovaciu časť;
-- implementovať MFCC alebo spektrogram;
-- navrhnúť a natrénovať malú CNN sieť;
-- vykonať INT8 kvantizáciu;
-- vytvoriť ovládač pre OLED SSD1306;
-- zmerať využitie Flash, RAM a čas inferencie priamo na STM32.
+**Overenie:** pri držaní tlačidla prichádza `pressed` každých 200 ms:
 
-### Člen 3 (Aleksandr Bobrov) – Displej, LED a integrácia systému
+![pressed](docs/button_pressed.png)
 
-- konvertovať a integrovať model pomocou STM32Cube.AI;
-- nakonfigurovať I²C rozhranie STM32;
-- vykresliť šípky pre štyri smery;
-- pripojiť a ovládať stavový LED cez GPIO;
-- vytvoriť hlavný programový cyklus;
-- spojiť získavanie zvuku, neurónovú sieť a zobrazovanie;
-- implementovať odmietnutie neznámych povelov;
-- vykonať finálne testovanie celého zariadenia.
-
-## 5. Softvérové nástroje
-
-- STM32CubeIDE a STM32CubeMX;
-- STM32Cube.AI alebo STM32 AI Studio;
-- CMSIS-DSP a CMSIS-NN;
-- Python, TensorFlow/Keras, NumPy a librosa;
-- Git a GitHub.
-
-## 6. Testovanie
-
-Počas testovania bude potrebné overiť presnosť rozpoznania povelov, počet falošných aktivácií, správanie pri hluku a tichu, reakčný čas, využitie Flash a RAM a funkčnosť pri hlasoch osôb, ktoré neboli použité pri trénovaní.
-
-Výsledkom projektu bude samostatné zariadenie na báze STM32, ktoré dokáže v reálnom čase rozpoznávať hlasové povely a zobrazovať príslušný smer na OLED displeji.
+## Ďalšie kroky
+- [ ] TIM2 → 16 kHz trigger pre ADC
+- [ ] ADC + DMA (circular, dvojitý buffer)
+- [ ] odstránenie DC zložky, prevod na int16
+- [ ] streamovanie do PC + Python skript na uloženie `.wav`
+- [ ] nahrávanie 1 s po stlačení tlačidla (zber datasetu)
