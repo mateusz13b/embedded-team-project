@@ -20,6 +20,7 @@
 #include "main.h"
 #include "adc.h"
 #include "dma.h"
+#include "tim.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -99,8 +100,9 @@ int main(void)
   MX_DMA_Init();
   MX_ADC1_Init();
   MX_USART2_UART_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-
+  LL_TIM_EnableCounter(TIM2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -110,10 +112,15 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))
+	  static uint32_t ticks = 0;
+	  if (LL_TIM_IsActiveFlag_UPDATE(TIM2))
 	  {
-	      usart2_send_string("pressed\r\n");
-	      LL_mDelay(200);
+	      LL_TIM_ClearFlag_UPDATE(TIM2);
+	      if (++ticks >= 16000)
+	      {
+	          ticks = 0;
+	          usart2_send_string("1 s\r\n");
+	      }
 	  }
   }
   /* USER CODE END 3 */
