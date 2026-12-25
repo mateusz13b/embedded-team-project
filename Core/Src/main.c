@@ -110,8 +110,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  usart2_send_string("hello mic\r\n");
-	  LL_mDelay(500);
+	  if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))
+	  {
+	      usart2_send_string("pressed\r\n");
+	      LL_mDelay(200);
+	  }
   }
   /* USER CODE END 3 */
 }
