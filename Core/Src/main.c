@@ -37,6 +37,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define ADC_BUF_LEN 512
 
 /* USER CODE END PD */
 
@@ -48,7 +49,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+uint16_t adc_buf[ADC_BUF_LEN];
+volatile uint32_t tc_count = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -70,6 +72,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
+	char buf[48];
 
   /* USER CODE END 1 */
 
@@ -108,6 +111,16 @@ int main(void)
   LL_mDelay(1);
   LL_ADC_Enable(ADC1);
   while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));
+
+  LL_DMA_ConfigAddresses(DMA1, LL_DMA_CHANNEL_1,
+          LL_ADC_DMA_GetRegAddr(ADC1, LL_ADC_DMA_REG_REGULAR_DATA),
+          (uint32_t)adc_buf,
+          LL_DMA_DIRECTION_PERIPH_TO_MEMORY);
+  LL_DMA_SetDataLength(DMA1, LL_DMA_CHANNEL_1, ADC_BUF_LEN);
+  LL_DMA_EnableIT_HT(DMA1, LL_DMA_CHANNEL_1);
+  LL_DMA_EnableIT_TC(DMA1, LL_DMA_CHANNEL_1);
+  LL_DMA_EnableChannel(DMA1, LL_DMA_CHANNEL_1);
+
   LL_ADC_REG_StartConversion(ADC1);
   LL_TIM_EnableCounter(TIM2);
 
@@ -120,18 +133,10 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  static uint32_t n = 0;
-	  if (LL_ADC_IsActiveFlag_EOC(ADC1))                    // EOC = преобразование готово
-	  {
-	      uint16_t v = LL_ADC_REG_ReadConversionData12(ADC1); // чтение сбрасывает EOC
-	      if (++n >= 1600)
-	      {
-	          n = 0;
-	          char buf[16];
-	          sprintf(buf, "%u\r\n", v);
-	          usart2_send_string(buf);
-	      }
-	  }
+	  LL_mDelay(1000);
+	  sprintf(buf, "TC/s: %lu  sample: %u\r\n", tc_count, adc_buf[0]);
+	  tc_count = 0;
+	  usart2_send_string(buf);
   }
   /* USER CODE END 3 */
 }

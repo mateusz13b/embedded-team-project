@@ -1,3 +1,7 @@
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:1243:26:LL_DMA_IsActiveFlag_TC1	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:1320:26:LL_DMA_IsActiveFlag_HT1	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:1551:22:LL_DMA_ClearFlag_TC1	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_dma.h:1628:22:LL_DMA_ClearFlag_HT1	1
 ../Core/Src/stm32f3xx_it.c:69:6:NMI_Handler	1
 ../Core/Src/stm32f3xx_it.c:84:6:HardFault_Handler	1
 ../Core/Src/stm32f3xx_it.c:99:6:MemManage_Handler	1
@@ -7,4 +11,4 @@
 ../Core/Src/stm32f3xx_it.c:157:6:DebugMon_Handler	1
 ../Core/Src/stm32f3xx_it.c:170:6:PendSV_Handler	1
 ../Core/Src/stm32f3xx_it.c:183:6:SysTick_Handler	1
-../Core/Src/stm32f3xx_it.c:204:6:DMA1_Channel1_IRQHandler	1
+../Core/Src/stm32f3xx_it.c:204:6:DMA1_Channel1_IRQHandler	3
