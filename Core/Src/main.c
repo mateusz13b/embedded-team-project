@@ -23,6 +23,7 @@
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
+#include <stdio.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -102,7 +103,14 @@ int main(void)
   MX_USART2_UART_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
+  while (LL_ADC_IsCalibrationOnGoing(ADC1));
+  LL_mDelay(1);
+  LL_ADC_Enable(ADC1);
+  while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));
+  LL_ADC_REG_StartConversion(ADC1);
   LL_TIM_EnableCounter(TIM2);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -112,14 +120,16 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  static uint32_t ticks = 0;
-	  if (LL_TIM_IsActiveFlag_UPDATE(TIM2))
+	  static uint32_t n = 0;
+	  if (LL_ADC_IsActiveFlag_EOC(ADC1))                    // EOC = преобразование готово
 	  {
-	      LL_TIM_ClearFlag_UPDATE(TIM2);
-	      if (++ticks >= 16000)
+	      uint16_t v = LL_ADC_REG_ReadConversionData12(ADC1); // чтение сбрасывает EOC
+	      if (++n >= 1600)
 	      {
-	          ticks = 0;
-	          usart2_send_string("1 s\r\n");
+	          n = 0;
+	          char buf[16];
+	          sprintf(buf, "%u\r\n", v);
+	          usart2_send_string(buf);
 	      }
 	  }
   }
