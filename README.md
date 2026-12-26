@@ -117,9 +117,39 @@ Hodnoty sa pohybujú okolo **~1500** (DC offset 1,25 V → 1,25 / 3,3 · 4095 �
 
 ![ADC](docs/adc_values.png)
 
+## Krok 5 – DMA a dvojitý buffer
+
+Procesor už nečíta každú vzorku sám – **DMA** (Direct Memory Access) po každom prevode presunie výsledok z registra ADC (DR) do poľa v RAM bez účasti CPU.
+
+**Nastavenia (.ioc):** ADC1 → DMA Settings: DMA1 Channel 1, Peripheral → Memory, **Mode = Circular**, Half Word / Half Word, inkrement pamäte; prerušenie DMA1 Channel1 v NVIC.
+- **Circular:** po poslednom prvku DMA automaticky pokračuje od začiatku → nepretržitý tok vzoriek.
+- **Dvojitý buffer (ping-pong):** `adc_buf[512]`. Po naplnení 1. polovice príde prerušenie **HT** (Half Transfer), po 2. polovici **TC** (Transfer Complete). CPU spracúva tú polovicu, do ktorej DMA práve nezapisuje.
+- 512 vzoriek = 1 KB RAM; polovica (256 vzoriek) = 16 ms zvuku; buffer sa prejde 16 000 / 512 = **31,25×/s**.
+
+**Kód** (`USER CODE BEGIN 2`, po zapnutí ADC, pred `StartConversion`): LL inicializácia nenastaví adresy a dĺžku, preto:
+```c
+LL_DMA_ConfigAddresses(DMA1, LL_DMA_CHANNEL_1,
+        LL_ADC_DMA_GetRegAddr(ADC1, LL_ADC_DMA_REG_REGULAR_DATA),  // zdroj: ADC DR
+        (uint32_t)adc_buf,                                         // cieľ: pole
+        LL_DMA_DIRECTION_PERIPH_TO_MEMORY);
+LL_DMA_SetDataLength(DMA1, LL_DMA_CHANNEL_1, ADC_BUF_LEN);
+LL_DMA_EnableIT_HT(DMA1, LL_DMA_CHANNEL_1);
+LL_DMA_EnableIT_TC(DMA1, LL_DMA_CHANNEL_1);
+LL_DMA_EnableChannel(DMA1, LL_DMA_CHANNEL_1);
+```
+Obsluha prerušenia (`stm32f3xx_it.c`) – príznaky sa musia vynulovať, inak sa prerušenie volá stále dokola:
+```c
+if (LL_DMA_IsActiveFlag_HT1(DMA1)) { LL_DMA_ClearFlag_HT1(DMA1); }
+if (LL_DMA_IsActiveFlag_TC1(DMA1)) { LL_DMA_ClearFlag_TC1(DMA1); tc_count++; }
+```
+
+**Overenie:** raz za sekundu sa vypíše počet TC a vzorka `adc_buf[0]`. Hodnoty **31/32** (priemer 31,25) potvrdzujú správnu rýchlosť; CPU pritom celú sekundu čaká v `LL_mDelay` a žiadne vzorky sa nestratia:
+
+![DMA](docs/dma_tc.png)
+
 ## Ďalšie kroky
 - [x] TIM2 → 16 kHz trigger pre ADC
-- [ ] ADC + DMA (circular, dvojitý buffer)
+- [x] ADC + DMA (circular, dvojitý buffer)
 - [ ] odstránenie DC zložky, prevod na int16
 - [ ] streamovanie do PC + Python skript na uloženie `.wav`
 - [ ] nahrávanie 1 s po stlačení tlačidla (zber datasetu)
