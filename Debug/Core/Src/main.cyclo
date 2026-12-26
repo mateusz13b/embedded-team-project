@@ -2,6 +2,13 @@
 ../Drivers/CMSIS/Include/core_cm4.h:1676:26:__NVIC_GetPriorityGrouping	1
 ../Drivers/CMSIS/Include/core_cm4.h:1816:22:__NVIC_SetPriority	2
 ../Drivers/CMSIS/Include/core_cm4.h:1863:26:NVIC_EncodePriority	2
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:5835:22:LL_ADC_Enable	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:5913:22:LL_ADC_StartCalibration	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:5929:26:LL_ADC_IsCalibrationOnGoing	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:5960:22:LL_ADC_REG_StartConversion	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:6036:26:LL_ADC_REG_ReadConversionData12	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:6346:26:LL_ADC_IsActiveFlag_ADRDY	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_adc.h:6357:26:LL_ADC_IsActiveFlag_EOC	1
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_rcc.h:1084:22:LL_RCC_HSI_Enable	1
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_rcc.h:1104:26:LL_RCC_HSI_IsReady	1
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_rcc.h:1130:22:LL_RCC_HSI_SetCalibTrimming	1
@@ -18,7 +25,7 @@
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_bus.h:849:22:LL_APB2_GRP1_EnableClock	1
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_system.h:1619:22:LL_FLASH_SetLatency	1
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_system.h:1632:26:LL_FLASH_GetLatency	1
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_gpio.h:797:26:LL_GPIO_IsInputPinSet	1
-../Core/Src/main.c:67:5:main	2
-../Core/Src/main.c:126:6:SystemClock_Config	5
-../Core/Src/main.c:171:6:Error_Handler	1
+../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_tim.h:1422:22:LL_TIM_EnableCounter	1
+../Core/Src/main.c:69:5:main	5
+../Core/Src/main.c:143:6:SystemClock_Config	5
+../Core/Src/main.c:188:6:Error_Handler	1

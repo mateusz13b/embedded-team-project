@@ -2,6 +2,8 @@
 
 Časť tímového projektu (rozpoznávanie hlasových povelov na STM32). Táto vetva zabezpečuje **snímanie zvuku z mikrofónu**, jeho prevod na 16 kHz / 16-bit PCM a posielanie do PC cez UART (zber datasetu).
 
+![Setup](docs/setup.jpg)
+
 ## Hardvér
 
 | Súčiastka | Model |
@@ -69,8 +71,54 @@ if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))
 
 ![pressed](docs/button_pressed.png)
 
+## Krok 3 – Časovač TIM2 (16 kHz)
+
+Vzorkovacia frekvencia **16 kHz** (podľa notebooku tímu, `SAMPLE_RATE = 16000`; Nyquist → zachytí reč do 8 kHz). ADC musí merať v presne rovnakých intervaloch, preto ho spúšťa hardvérový časovač, nie softvér.
+
+**Nastavenia (.ioc):** TIM2 → Clock Source: Internal Clock, **Prescaler = 0**, **Counter Period (ARR) = 3999**, Counter Mode Up, **TRGO = Update Event**, driver LL.
+
+Výpočet (RM0316, kapitola časovačov):
+f = f_TIM / ((PSC + 1) · (ARR + 1)) = 64 000 000 / (1 · 4000) = **16 000 Hz**
+(f_TIM = 64 MHz z Clock Configuration – APB1 Timer clocks).
+
+TIM2 je voľný časovač na všeobecné použitie a jeho TRGO patrí medzi externé spúšťače ADC1 (RM0316, kapitola ADC).
+
+**Kód:** `LL_TIM_EnableCounter(TIM2);` v `USER CODE BEGIN 2` (LL inicializácia časovač nespúšťa).
+
+**Overenie:** počítanie príznakov UPDATE – po 16 000 pretečeniach sa pošle `1 s`. Terminál ukazuje **Sample Rate: 1** → presne 1 riadok za sekundu:
+
+![1 s](docs/timer_1s.png)
+
+## Krok 4 – ADC spúšťaný časovačom
+
+**Nastavenia (.ioc):** ADC1, kanál IN1 (PA0), single-ended, 12 bit (0–4095), zarovnanie vpravo, externý trigger **TIM2 TRGO (rising edge)**, Overrun = data overwritten, **Sampling Time = 61.5 cyklov**.
+- 61.5 cyklov: interný vzorkovací kondenzátor ADC sa musí stihnúť nabiť cez výstupný odpor modulu mikrofónu; 1.5 cyklu nestačí.
+- Čas prevodu: (61.5 + 12.5) / 64 MHz ≈ 1.2 µs ≪ 62.5 µs (perióda 16 kHz).
+
+**Kód – aktivácia ADC** (`USER CODE BEGIN 2`, pred spustením TIM2). Postup podľa RM0316 (kapitola ADC: kalibrácia pri ADEN = 0 → ADEN a čakanie na ADRDY → ADSTART):
+```c
+LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
+while (LL_ADC_IsCalibrationOnGoing(ADC1));
+LL_mDelay(1);
+LL_ADC_Enable(ADC1);
+while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));
+LL_ADC_REG_StartConversion(ADC1);   // pri externom triggri čaká na TRGO
+```
+
+**Overenie (dočasný test):** po príznaku **EOC** sa prečíta výsledok, každá 1600. vzorka sa pošle do terminálu (16 000 / 1600 = 10 hodnôt/s):
+```c
+if (LL_ADC_IsActiveFlag_EOC(ADC1))
+{
+    uint16_t v = LL_ADC_REG_ReadConversionData12(ADC1);
+    if (++n >= 1600) { n = 0; sprintf(buf, "%u\r\n", v); usart2_send_string(buf); }
+}
+```
+Hodnoty sa pohybujú okolo **~1500** (DC offset 1,25 V → 1,25 / 3,3 · 4095 ≈ 1551) a menia sa so zvukom; **Sample Rate: 10** potvrdzuje 16 kHz:
+
+![ADC](docs/adc_values.png)
+
 ## Ďalšie kroky
-- [ ] TIM2 → 16 kHz trigger pre ADC
+- [x] TIM2 → 16 kHz trigger pre ADC
 - [ ] ADC + DMA (circular, dvojitý buffer)
 - [ ] odstránenie DC zložky, prevod na int16
 - [ ] streamovanie do PC + Python skript na uloženie `.wav`
