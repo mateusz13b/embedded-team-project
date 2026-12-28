@@ -269,7 +269,7 @@ Doteraz sme videli len čísla. Teraz chceme zvuk z dosky **počuť** – overi�
 
 ### Ako to funguje (protokol)
 1. Python skript (`tools/record.py`) pošle na dosku znak **`r`**.
-2. Doska po prijatí `r` pošle nasledujúce **3 s** zvuku ako **surové bajty**: 48 000 vzoriek × 2 B = 96 000 B.
+2. Doska po prijatí `r` pošle nasledujúce **3 s** zvuku ako **surové bajty**: 48 000 vzoriek × 2 B = 96 000 B. *(Od kroku 8 je `REC_SAMPLES = 16000`, t. j. 1 s – `tools/record.py` je nastavený na `SECONDS = 1`.)*
 3. Skript prijme presne 96 000 B a uloží `rec.wav`.
 
 **Prečo na príkaz a nie nepretržite:** synchronizácia. Keby PC začalo čítať nepretržitý tok uprostred vzorky (od druhého bajtu), všetky dvojice bajtov by boli posunuté a namiesto zvuku by bol šum. Skript preto najprv vyprázdni prijímací buffer a až potom pošle `r` → prvý prijatý bajt je určite začiatok vzorky.
