@@ -23,11 +23,10 @@
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
-#include <stdio.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,7 +49,9 @@
 
 /* USER CODE BEGIN PV */
 uint16_t adc_buf[ADC_BUF_LEN];
-volatile uint32_t tc_count = 0;
+volatile uint8_t half_ready = 0, full_ready = 0;
+int16_t pcm[ADC_BUF_LEN / 2];      // 256
+uint16_t dc_offset = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -61,7 +62,16 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+static void process_half(const uint16_t *src, int16_t *dst, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++)
+    {
+        int32_t s = ((int32_t)src[i] - dc_offset) * 16;
+        if (s > 32767)  s = 32767;      // ochrana proti preteceniu
+        if (s < -32768) s = -32768;
+        dst[i] = (int16_t)s;
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -123,6 +133,12 @@ int main(void)
 
   LL_ADC_REG_StartConversion(ADC1);
   LL_TIM_EnableCounter(TIM2);
+  while (!full_ready);
+  full_ready = 0;
+  uint32_t sum = 0;
+  for (uint32_t i = 0; i < ADC_BUF_LEN; i++) sum += adc_buf[i];
+  dc_offset = sum / ADC_BUF_LEN;
+  half_ready = 0;
 
   /* USER CODE END 2 */
 
@@ -133,10 +149,28 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  LL_mDelay(1000);
-	  sprintf(buf, "TC/s: %lu  sample: %u\r\n", tc_count, adc_buf[0]);
-	  tc_count = 0;
-	  usart2_send_string(buf);
+	  static int16_t mn = 32767, mx = -32768;
+	  static uint32_t halves = 0;
+	  const uint16_t *src = 0;
+
+	  if (half_ready) { half_ready = 0; src = &adc_buf[0]; }
+	  if (full_ready) { full_ready = 0; src = &adc_buf[ADC_BUF_LEN / 2]; }
+
+	  if (src)
+	  {
+	      process_half(src, pcm, ADC_BUF_LEN / 2);
+	      for (uint32_t i = 0; i < ADC_BUF_LEN / 2; i++)
+	      {
+	          if (pcm[i] < mn) mn = pcm[i];
+	          if (pcm[i] > mx) mx = pcm[i];
+	      }
+	      if (++halves >= 62)                 // 62.5 половинок в секунду
+	      {
+	          sprintf(buf, "off=%u min=%d max=%d\r\n", dc_offset, mn, mx);
+	          usart2_send_string(buf);
+	          halves = 0; mn = 32767; mx = -32768;
+	      }
+	  }
   }
   /* USER CODE END 3 */
 }

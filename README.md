@@ -1,155 +1,273 @@
 # Audio acquisition – vetva `audio_branch`
 
-Časť tímového projektu (rozpoznávanie hlasových povelov na STM32). Táto vetva zabezpečuje **snímanie zvuku z mikrofónu**, jeho prevod na 16 kHz / 16-bit PCM a posielanie do PC cez UART (zber datasetu).
+Časť tímového projektu **rozpoznávanie hlasových povelov na STM32** (dopredu, dozadu, vľavo, vpravo → šípka na displeji).
 
 ![Setup](docs/setup.jpg)
+
+## Čo je cieľ tejto časti
+
+Neurónová sieť (vetva `NN-part`) sa učí na zvuku vo formáte **mono, 16 kHz, 16-bit PCM (int16), 1 s = 16 000 vzoriek** a robí z neho log-spektrogram (STFT 512/256, Hann, `log1p`). Aby sieť na doske dostala rovnaký vstup ako pri tréningu, doska musí zo živého mikrofónu vyrobiť **presne tento formát**.
+
+Úloha tejto vetvy je teda:
+1. **zachytiť zvuk** z mikrofónu presne 16 000-krát za sekundu,
+2. **nestratiť ani jednu vzorku** (zvuk je nepretržitý tok),
+3. **previesť ho na int16** so stredom v nule,
+4. **poslať ho do PC** a uložiť ako `.wav` – na kontrolu kvality a na nahrávky z dosky (test / doplnenie datasetu).
+
+Celá cesta signálu:
+```
+mikrofón MAX9814 ──► ADC1 (PA0) ──► DMA ──► adc_buf[512] ──► −offset, ×16 ──► int16 ──► UART ──► PC (.wav)
+                        ▲
+                 TIM2 TRGO 16 kHz
+```
+Každý krok nižšie pridáva jeden článok tejto reťaze. Ku každému je uvedené **prečo** ho potrebujeme, **čo** sme nastavili/napísali, **čo robí** kód a **odkiaľ** hodnoty pochádzajú.
 
 ## Hardvér
 
 | Súčiastka | Model |
 |---|---|
-| Doska | NUCLEO-F303K8 (STM32F303K8T6, 64 KB Flash, 12 KB RAM) |
-| Mikrofón | MAX9814 – elektretový mikrofón s AGC zosilňovačom, analógový výstup |
+| Doska | NUCLEO-F303K8 (STM32F303K8T6, 64 MHz, 64 KB Flash, 12 KB RAM) |
+| Mikrofón | MAX9814 – elektretový mikrofón so zosilňovačom a AGC, analógový výstup |
 | Tlačidlo | bežné tlačidlo (push button) |
+
+Táto doska slúži ako **vývojová** – finálna integrácia prebehne na doske kolegov (12 KB RAM nestačí na model). Kód je preto písaný tak, aby sa dal preniesť (mení sa len konfigurácia periférií v CubeMX).
 
 ## Zapojenie
 
-| Odkiaľ | Kam (Nucleo) | Pin MCU | Funkcia |
+| Odkiaľ | Kam (Nucleo) | Pin MCU | Prečo |
 |---|---|---|---|
-| MAX9814 **Out** | **A0** | PA0 | ADC1_IN1 – analógový signál |
-| MAX9814 **Vdd** | **3V3** | – | napájanie (3,3 V, aby výstup ostal v rozsahu ADC 0–3,3 V) |
-| MAX9814 **GND** | **GND** | – | spoločná zem |
-| MAX9814 **Gain**, **AR** | nezapojené | – | Gain voľný → zosilnenie 60 dB (podľa potlače na module) |
-| Tlačidlo – strana 1 | **D2** | PA12 | GPIO vstup s pull-up |
-| Tlačidlo – strana 2 | **GND** | – | stlačenie stiahne PA12 na 0 |
-| UART | cez USB (ST-LINK VCP) | PA2 (TX), PA15 (RX) | USART2 – prepojené na doske, bez káblov |
+| MAX9814 **Out** | **A0** | PA0 | analógový signál → vstup ADC1, kanál IN1 |
+| MAX9814 **Vdd** | **3V3** | – | napájanie 3,3 V – výstup mikrofónu tak ostane v rozsahu ADC 0–3,3 V (pri 5 V by mohol presiahnuť) |
+| MAX9814 **GND** | **GND** | – | spoločná zem, bez nej by napätie nemalo referenciu |
+| MAX9814 **Gain**, **AR** | nezapojené | – | Gain voľný → zosilnenie 60 dB (potlač na module); AR – predvolená rýchlosť AGC |
+| Tlačidlo – strana 1 | **D2** | PA12 | vstup GPIO |
+| Tlačidlo – strana 2 | **GND** | – | stlačenie spojí PA12 so zemou → log. 0 |
+| UART | cez USB kábel | PA2 (TX), PA15 (RX) | na doske prepojené so ST-LINK, ktorý funguje ako prevodník USB ↔ UART (virtuálny COM port) – žiadne káble |
 
-Mapovanie pinov Nucleo ↔ MCU podľa používateľskej príručky UM1956 (Nucleo-32).
+Zdroj: používateľská príručka dosky **UM1956** (Nucleo-32) – tabuľka pinov (A0 = PA0, D2 = PA12, VCP = PA2/PA15).
 
-## Krok 1 – Projekt v CubeMX a UART
+---
 
-**Nastavenia (.ioc):**
-- Toolchain: STM32CubeIDE, všetky drivery **LL** (RCC, GPIO, DMA, ADC, USART), generovanie párov `.c/.h` pre periférie.
-- **Hodiny:** HSI 8 MHz → /2 → PLL ×16 = **64 MHz** SYSCLK; AHB /1 = 64 MHz; APB1 /2 = **32 MHz** (max. 36 MHz); časovače APB1 = 64 MHz; APB2 = 64 MHz.
-- **SYS:** Debug = Serial Wire (PA13/PA14 vyhradené pre ST-LINK).
-- **USART2:** Asynchronous, **921600 Bd**, 8N1, bez flow control. PA2 = TX, PA15 = RX (AF7).
-  - Prečo 921600: zvuk 16 000 vzoriek/s × 2 B × 10 bitov (8 dát + štart + stop) ≈ 320 kbit/s → 115200 nestačí.
-- **ADC1:** kanál IN1 na PA0 (pripravené pre ďalšie kroky).
+## Krok 1 – Projekt, hodiny a UART
 
-**Kód:** v `usart.c` funkcia na odoslanie reťazca – čaká na príznak **TXE** (vysielací register prázdny) a zapíše bajt do **TDR**:
+### Prečo
+Skôr než začneme so zvukom, potrebujeme **spoľahlivý kanál do PC**: na ladenie (vypisovať hodnoty) a neskôr na prenos samotného zvuku. Zároveň nastavujeme hodiny, od ktorých sa odvíja rýchlosť UART aj časovača (krok 3).
+
+### Čo sme nastavili (.ioc)
+- **Drivery LL** (Low-Layer) pre všetky periférie – tenká vrstva nad registrami, ako na cvičeniach VRS; generovanie párov `.c/.h` – každá periféria vo vlastnom súbore.
+- **Hodiny:** HSI 8 MHz → /2 → PLL ×16 = **64 MHz**; APB1 /2 = **32 MHz** (max. povolené 36 MHz – datasheet); časovače na APB1 dostanú ×2 = **64 MHz**.
+- **SYS → Debug: Serial Wire** – vyhradí PA13/PA14 pre programátor ST-LINK, aby ich CubeMX nepridelil inej periférii.
+- **USART2:** Asynchronous, **921600 Bd**, 8N1 (8 dátových bitov, bez parity, 1 stop bit), bez flow control.
+  - Prečo 921600: neskôr budeme posielať zvuk = 16 000 vzoriek/s × 2 B × 10 bitov (8 dát + štart + stop) ≈ **320 kbit/s**. Bežných 115200 by nestačilo.
+  - USART2 preto, lebo práve jeho piny PA2/PA15 sú na doske pripojené k ST-LINK (UM1956).
+
+### Kód
+CubeMX vygeneruje `MX_USART2_UART_Init()` – zapne hodiny periférie, prepne PA2/PA15 do režimu alternatívnej funkcie (AF7), nastaví rýchlosť a formát. Posielanie dát píšeme sami (`usart.c`):
 ```c
 void usart2_send_string(const char *str)
 {
-    while (*str)
+    while (*str)                                   // kým nie je koniec reťazca '\0'
     {
-        while (!LL_USART_IsActiveFlag_TXE(USART2));
-        LL_USART_TransmitData8(USART2, *str++);
+        while (!LL_USART_IsActiveFlag_TXE(USART2)); // čakaj, kým je vysielací register prázdny (TXE)
+        LL_USART_TransmitData8(USART2, *str++);     // zapíš bajt do TDR → hardvér ho sám vyšle
     }
 }
 ```
+Prototyp je v `usart.h` (blok `USER CODE BEGIN Prototypes`), aby funkciu poznal aj `main.c`.
 
-**Overenie:** v `main.c` sa každých 500 ms posiela `hello mic\r\n`. Terminál (Serial Oscilloscope, COM port ST-LINK, **921600 Bd**):
+### Overenie
+V `while(1)` sa každých 500 ms pošle `hello mic\r\n`; terminál (Serial Oscilloscope, COM port ST-LINK, **921600 Bd** – musí sa zhodovať s doskou, inak prichádzajú nezmysly):
 
 ![hello mic](docs/hello_mic.png)
 
+➜ **Výsledok:** máme funkčný kanál doska → PC. Všetky ďalšie kroky ho používajú na kontrolu.
+
+---
+
 ## Krok 2 – Tlačidlo
 
-**Nastavenia (.ioc):** PA12 → **GPIO_Input**, **Pull-up**.
-Pull-up drží pin v log. 1, keď je tlačidlo uvoľnené (inak by vstup „visel vo vzduchu“). Stlačenie spojí PA12 s GND → log. 0.
+### Prečo
+Tlačidlo bude spúšťať **nahrávanie 1 sekundy** (push-to-talk) – na nahrávanie testovacích klipov a neskôr na demo (stlačím → poviem povel → šípka). Tu len overujeme, že je správne zapojené a čítané.
 
-**Kód** (`main.c`, `USER CODE BEGIN 3`):
+### Čo sme nastavili (.ioc)
+PA12 → **GPIO_Input**, **Pull-up**.
+- Bez pull-up by pin pri uvoľnenom tlačidle „visel vo vzduchu“ a čítali by sa náhodné hodnoty.
+- Interný pull-up rezistor (~40 kΩ na 3,3 V) drží pin v **1**; stlačenie ho spojí so zemou → **0**. Externý rezistor preto netreba.
+
+### Kód
 ```c
-if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))
+if (!LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12))  // stlačené = 0, preto negácia
 {
     usart2_send_string("pressed\r\n");
-    LL_mDelay(200);   // ochrana proti zákmitom (debounce)
+    LL_mDelay(200);                                  // hrubá ochrana proti zákmitom (debounce)
 }
 ```
-`LL_GPIO_IsInputPinSet()` je z LL knižnice (`stm32f3xx_ll_gpio.h`) – číta vstupný register **GPIOx->IDR** a vráti 1, ak je pin v log. 1. Negácia `!` → podmienka platí pri stlačení.
+`LL_GPIO_IsInputPinSet()` je z LL knižnice (`stm32f3xx_ll_gpio.h`) – číta register **IDR** (Input Data Register) portu A; bit 12 = aktuálna úroveň na PA12. Zákmity: kontakty tlačidla pri stlačení niekoľko ms „poskakujú“, bez oneskorenia by jedno stlačenie vyzeralo ako desiatky.
 
-**Overenie:** pri držaní tlačidla prichádza `pressed` každých 200 ms:
-
+### Overenie
 ![pressed](docs/button_pressed.png)
 
-## Krok 3 – Časovač TIM2 (16 kHz)
+➜ **Výsledok:** doska spoľahlivo rozpozná stlačenie – pripravené na spúšťanie nahrávania.
 
-Vzorkovacia frekvencia **16 kHz** (podľa notebooku tímu, `SAMPLE_RATE = 16000`; Nyquist → zachytí reč do 8 kHz). ADC musí merať v presne rovnakých intervaloch, preto ho spúšťa hardvérový časovač, nie softvér.
+---
 
-**Nastavenia (.ioc):** TIM2 → Clock Source: Internal Clock, **Prescaler = 0**, **Counter Period (ARR) = 3999**, Counter Mode Up, **TRGO = Update Event**, driver LL.
+## Krok 3 – Časovač TIM2 na 16 kHz
 
-Výpočet (RM0316, kapitola časovačov):
-f = f_TIM / ((PSC + 1) · (ARR + 1)) = 64 000 000 / (1 · 4000) = **16 000 Hz**
-(f_TIM = 64 MHz z Clock Configuration – APB1 Timer clocks).
+### Prečo
+Sieť bola trénovaná na zvuku so vzorkovaním **16 kHz** (notebook: `SAMPLE_RATE = 16000`; Nyquist → zachytí frekvencie do 8 kHz, čo pokrýva reč). ADC preto musí merať **presne každých 62,5 µs**. Softvérom (v slučke) by intervaly neboli rovnomerné – každé oneskorenie programu by skreslilo zvuk. **Hardvérový časovač** dáva presný takt nezávislý od programu: pri každom pretečení vyšle signál **TRGO**, ktorý spustí jeden prevod ADC.
 
-TIM2 je voľný časovač na všeobecné použitie a jeho TRGO patrí medzi externé spúšťače ADC1 (RM0316, kapitola ADC).
+### Čo sme nastavili (.ioc)
+TIM2: Internal Clock, **Prescaler = 0**, **Counter Period (ARR) = 3999**, Up, **TRGO = Update Event**.
 
-**Kód:** `LL_TIM_EnableCounter(TIM2);` v `USER CODE BEGIN 2` (LL inicializácia časovač nespúšťa).
+Výpočet (vzorec z referenčného manuálu **RM0316**, kapitola časovačov):
+```
+f = f_TIM / ((PSC + 1) · (ARR + 1)) = 64 000 000 / (1 · 4000) = 16 000 Hz
+```
+f_TIM = 64 MHz (Clock Configuration → APB1 Timer clocks). „−1“ preto, lebo čítač počíta od 0.
 
-**Overenie:** počítanie príznakov UPDATE – po 16 000 pretečeniach sa pošle `1 s`. Terminál ukazuje **Sample Rate: 1** → presne 1 riadok za sekundu:
+Prečo TIM2: ADC sa dá spustiť len časovačmi zo zoznamu externých triggerov ADC (RM0316, kapitola ADC). TIM2 je v ňom, je to jednoduchý voľný časovač; TIM1 (pokročilý, pre PWM motorov) necháme pre iné úlohy.
+
+### Kód
+```c
+LL_TIM_EnableCounter(TIM2);   // USER CODE BEGIN 2 – LL inicializácia časovač len nastaví, nespustí
+```
+
+### Overenie
+Dočasný test: počítame príznaky UPDATE (16 000 za sekundu) a po každých 16 000 pošleme `1 s`. Terminál meria **Sample Rate: 1** → presne 1 riadok za sekundu:
 
 ![1 s](docs/timer_1s.png)
 
+➜ **Výsledok:** máme presný takt 16 kHz – „metronóm“ pre ADC.
+
+---
+
 ## Krok 4 – ADC spúšťaný časovačom
 
-**Nastavenia (.ioc):** ADC1, kanál IN1 (PA0), single-ended, 12 bit (0–4095), zarovnanie vpravo, externý trigger **TIM2 TRGO (rising edge)**, Overrun = data overwritten, **Sampling Time = 61.5 cyklov**.
-- 61.5 cyklov: interný vzorkovací kondenzátor ADC sa musí stihnúť nabiť cez výstupný odpor modulu mikrofónu; 1.5 cyklu nestačí.
-- Čas prevodu: (61.5 + 12.5) / 64 MHz ≈ 1.2 µs ≪ 62.5 µs (perióda 16 kHz).
+### Prečo
+Mikrofón dáva **napätie**, procesor potrebuje **čísla**. ADC (analógovo-digitálny prevodník) prevedie napätie 0–3,3 V na číslo 0–4095 (12 bitov = 2¹² úrovní) – a to vždy, keď príde TRGO z TIM2, teda 16 000× za sekundu.
 
-**Kód – aktivácia ADC** (`USER CODE BEGIN 2`, pred spustením TIM2). Postup podľa RM0316 (kapitola ADC: kalibrácia pri ADEN = 0 → ADEN a čakanie na ADRDY → ADSTART):
-```c
-LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
-while (LL_ADC_IsCalibrationOnGoing(ADC1));
-LL_mDelay(1);
-LL_ADC_Enable(ADC1);
-while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));
-LL_ADC_REG_StartConversion(ADC1);   // pri externom triggri čaká na TRGO
-```
+### Čo sme nastavili (.ioc)
+ADC1, kanál IN1 (PA0), single-ended, 12 bit, zarovnanie vpravo, externý trigger **TIM2 TRGO (nábežná hrana)**, Overrun = data overwritten, **Sampling Time = 61.5 cyklov**.
+- **61.5 cyklov:** počas vzorkovania sa nabíja interný kondenzátor ADC cez výstupný odpor modulu mikrofónu. Pri 1.5 cyklu by sa nestihol nabiť → hodnoty nižšie a zašumené.
+- Stíhame? Prevod trvá (61.5 + 12.5) / 64 MHz ≈ **1,2 µs**, medzi spusteniami je **62,5 µs** → veľká rezerva (12.5 cyklu na 12-bit prevod – RM0316).
 
-**Overenie (dočasný test):** po príznaku **EOC** sa prečíta výsledok, každá 1600. vzorka sa pošle do terminálu (16 000 / 1600 = 10 hodnôt/s):
+### Kód – aktivácia ADC (`USER CODE BEGIN 2`)
+CubeMX ADC len nakonfiguruje, zapnúť ho treba ručne. Postup a poradie sú predpísané v **RM0316, kapitola ADC** (Calibration → ADC on-off control → Starting conversions); LL funkcie len zapisujú príslušné bity:
 ```c
-if (LL_ADC_IsActiveFlag_EOC(ADC1))
-{
-    uint16_t v = LL_ADC_REG_ReadConversionData12(ADC1);
-    if (++n >= 1600) { n = 0; sprintf(buf, "%u\r\n", v); usart2_send_string(buf); }
-}
+LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED); // bit ADCAL: ADC zmeria vlastný offset a potom ho odčítava
+while (LL_ADC_IsCalibrationOnGoing(ADC1));          // hardvér vynuluje ADCAL po skončení
+LL_mDelay(1);                                        // po kalibrácii treba pár taktov počkať pred zapnutím
+LL_ADC_Enable(ADC1);                                 // bit ADEN: zapni ADC
+while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));            // čakaj na príznak ADRDY = ADC pripravený
+LL_ADC_REG_StartConversion(ADC1);                    // bit ADSTART: pri externom triggri ešte nemeria, len čaká na TRGO
 ```
-Hodnoty sa pohybujú okolo **~1500** (DC offset 1,25 V → 1,25 / 3,3 · 4095 ≈ 1551) a menia sa so zvukom; **Sample Rate: 10** potvrdzuje 16 kHz:
+Kalibrácia sa smie robiť len pri vypnutom ADC – preto je pred `Enable`. Regulátor napätia ADC už zapína vygenerovaný `MX_ADC1_Init()`.
+
+### Overenie
+Dočasný test: po príznaku **EOC** (End Of Conversion) prečítame výsledok a každú 1600. vzorku pošleme do terminálu (16 000 / 1600 = 10 hodnôt/s). Hodnoty okolo **~1500** = DC offset mikrofónu 1,25 V (1,25 / 3,3 · 4095 ≈ 1551); menia sa so zvukom; **Sample Rate: 10** potvrdzuje 16 kHz:
 
 ![ADC](docs/adc_values.png)
 
+➜ **Výsledok:** máme skutočné vzorky zvuku v presnom takte. Zapojenie mikrofónu je overené.
+
+---
+
 ## Krok 5 – DMA a dvojitý buffer
 
-Procesor už nečíta každú vzorku sám – **DMA** (Direct Memory Access) po každom prevode presunie výsledok z registra ADC (DR) do poľa v RAM bez účasti CPU.
+### Prečo
+V kroku 4 procesor čakal na **každú** vzorku sám. Kým by robil niečo iné (posielal dáta, počítal spektrogram), vzorky by sa strácali. **DMA** (Direct Memory Access) je samostatný „prenášač“ v čipe: po každom prevode presunie výsledok z registra ADC (DR) do poľa v RAM **bez procesora**. Procesor dostane len upozornenie, že je pripravený kus dát.
 
-**Nastavenia (.ioc):** ADC1 → DMA Settings: DMA1 Channel 1, Peripheral → Memory, **Mode = Circular**, Half Word / Half Word, inkrement pamäte; prerušenie DMA1 Channel1 v NVIC.
-- **Circular:** po poslednom prvku DMA automaticky pokračuje od začiatku → nepretržitý tok vzoriek.
-- **Dvojitý buffer (ping-pong):** `adc_buf[512]`. Po naplnení 1. polovice príde prerušenie **HT** (Half Transfer), po 2. polovici **TC** (Transfer Complete). CPU spracúva tú polovicu, do ktorej DMA práve nezapisuje.
-- 512 vzoriek = 1 KB RAM; polovica (256 vzoriek) = 16 ms zvuku; buffer sa prejde 16 000 / 512 = **31,25×/s**.
+### Čo sme nastavili (.ioc)
+ADC1 → DMA Settings: DMA1 Channel 1, Peripheral → Memory, **Mode = Circular**, Half Word / Half Word (12-bit výsledok sa nezmestí do 1 bajtu), inkrement pamäte; prerušenie DMA1 Channel1 v NVIC.
+- **Circular:** po poslednom prvku DMA samo pokračuje od začiatku → nepretržitý tok (v režime Normal by sa po jednom prechode zastavilo).
+- **Dvojitý buffer (ping-pong):** pole `adc_buf[512]` má dve polovice. Po naplnení 1. polovice príde prerušenie **HT** (Half Transfer), po 2. polovici **TC** (Transfer Complete). Procesor vždy spracúva tú polovicu, do ktorej DMA práve **nezapisuje** → dáta sa neprepíšu počas čítania.
+```
+DMA:  [ píše 0–255 ] → HT → [ píše 256–511 ] → TC → [ píše 0–255 ] → ...
+CPU:                 číta 0–255             číta 256–511
+```
+- **Prečo 512:** polovica = 256 vzoriek = **16 ms** zvuku → toľko času má procesor na spracovanie jednej polovice. Celé pole = 1 KB z 12 KB RAM. Buffer sa prejde 16 000 / 512 = **31,25×/s**.
 
-**Kód** (`USER CODE BEGIN 2`, po zapnutí ADC, pred `StartConversion`): LL inicializácia nenastaví adresy a dĺžku, preto:
+### Kód
+`USER CODE BEGIN 2` – po zapnutí ADC, pred `StartConversion` (aby DMA bolo pripravené skôr, než príde prvá vzorka). LL inicializácia nastaví smer a veľkosti, ale **adresy a dĺžku** musíme zadať sami (pole je naše):
 ```c
 LL_DMA_ConfigAddresses(DMA1, LL_DMA_CHANNEL_1,
-        LL_ADC_DMA_GetRegAddr(ADC1, LL_ADC_DMA_REG_REGULAR_DATA),  // zdroj: ADC DR
-        (uint32_t)adc_buf,                                         // cieľ: pole
+        LL_ADC_DMA_GetRegAddr(ADC1, LL_ADC_DMA_REG_REGULAR_DATA),  // odkiaľ: register DR
+        (uint32_t)adc_buf,                                         // kam: naše pole
         LL_DMA_DIRECTION_PERIPH_TO_MEMORY);
-LL_DMA_SetDataLength(DMA1, LL_DMA_CHANNEL_1, ADC_BUF_LEN);
-LL_DMA_EnableIT_HT(DMA1, LL_DMA_CHANNEL_1);
-LL_DMA_EnableIT_TC(DMA1, LL_DMA_CHANNEL_1);
+LL_DMA_SetDataLength(DMA1, LL_DMA_CHANNEL_1, ADC_BUF_LEN);          // koľko prvkov
+LL_DMA_EnableIT_HT(DMA1, LL_DMA_CHANNEL_1);                         // prerušenie v polovici
+LL_DMA_EnableIT_TC(DMA1, LL_DMA_CHANNEL_1);                         // prerušenie na konci
 LL_DMA_EnableChannel(DMA1, LL_DMA_CHANNEL_1);
 ```
-Obsluha prerušenia (`stm32f3xx_it.c`) – príznaky sa musia vynulovať, inak sa prerušenie volá stále dokola:
+Obsluha prerušenia (`stm32f3xx_it.c`, súbor so všetkými obsluhami prerušení). Príznaky sa **musia vynulovať**, inak by sa prerušenie volalo stále dokola:
 ```c
-if (LL_DMA_IsActiveFlag_HT1(DMA1)) { LL_DMA_ClearFlag_HT1(DMA1); }
-if (LL_DMA_IsActiveFlag_TC1(DMA1)) { LL_DMA_ClearFlag_TC1(DMA1); tc_count++; }
+if (LL_DMA_IsActiveFlag_HT1(DMA1)) { LL_DMA_ClearFlag_HT1(DMA1); half_ready = 1; }
+if (LL_DMA_IsActiveFlag_TC1(DMA1)) { LL_DMA_ClearFlag_TC1(DMA1); full_ready = 1; }
 ```
+Premenné sú `volatile` – menia sa v prerušení, kompilátor ich nesmie „optimalizovať“ (načítať raz a ďalej nečítať).
 
-**Overenie:** raz za sekundu sa vypíše počet TC a vzorka `adc_buf[0]`. Hodnoty **31/32** (priemer 31,25) potvrdzujú správnu rýchlosť; CPU pritom celú sekundu čaká v `LL_mDelay` a žiadne vzorky sa nestratia:
+### Overenie
+Raz za sekundu počet TC a vzorka `adc_buf[0]`. Hodnoty **31/32** (priemer 31,25) potvrdzujú správnu rýchlosť. Procesor pritom celú sekundu stojí v `LL_mDelay` – a žiadna vzorka sa nestratí, lebo prácu robí DMA:
 
 ![DMA](docs/dma_tc.png)
 
+➜ **Výsledok:** nepretržitý tok vzoriek do RAM bez záťaže procesora.
+
+---
+
+## Krok 6 – Odstránenie DC zložky a prevod na int16
+
+### Prečo
+ADC dáva 0–4095 s tichom okolo ~1500 (mikrofón kmitá okolo 1,25 V). Sieť však bola trénovaná na **int16 so znamienkom**: ticho = 0, zvuk kmitá okolo nuly (notebook: `int16 / 32768`). Ak by sme poslali surové hodnoty, spektrogram by mal obrovskú zložku na 0 Hz a iný rozsah – sieť by dostala iný vstup než pri tréningu.
+
+### Čo robíme
+1. **Odčítanie offsetu** – offset sa **zmeria** ako priemer prvého plného bufferu. Priemer zvukového kmitania je 0, takže priemer vzoriek = jednosmerná (DC) zložka. Nezávisí to od konkrétneho modulu ani presného napájania (namiesto napevno 1551).
+2. **12 bit → 16 bit:** násobenie **16** (= 2⁴). Pozn.: `* 16` namiesto `<< 4`, lebo posun záporného čísla vľavo je v jazyku C nedefinované správanie.
+3. **Saturácia** na −32768…32767 – poistka proti pretečeniu. Rozsah podľa potlače modulu (*Output 2 Vpp max*): 0,25–2,25 V → ADC ≈ 310–2790 → po prevode ≈ ±20 000 → rezerva je.
+
+### Kód
+V prerušení DMA sa nastaví **len príznak** (prerušenie má byť čo najkratšie); spracovanie prebieha v hlavnej slučke – rovnaký princíp ako callback pri I2C v zadaní 5.
+
+Funkcia prevodu (`USER CODE BEGIN 0`):
+```c
+static void process_half(const uint16_t *src, int16_t *dst, uint32_t n)
+{
+    for (uint32_t i = 0; i < n; i++)
+    {
+        int32_t s = ((int32_t)src[i] - dc_offset) * 16;  // posun do nuly + 12→16 bit
+        if (s > 32767)  s = 32767;                       // saturácia
+        if (s < -32768) s = -32768;
+        dst[i] = (int16_t)s;
+    }
+}
+```
+Meranie offsetu (koniec `USER CODE BEGIN 2`):
+```c
+while (!full_ready);                 // počkaj na prvý plný buffer
+full_ready = 0;
+uint32_t sum = 0;
+for (uint32_t i = 0; i < ADC_BUF_LEN; i++) sum += adc_buf[i];
+dc_offset = sum / ADC_BUF_LEN;       // priemer = DC zložka
+```
+Hlavná slučka: podľa príznaku vyberie hotovú polovicu (`adc_buf[0]` alebo `adc_buf[256]`) a prevedie ju do `pcm[256]`. `LL_mDelay` tu už nie je – blokoval by spracovanie, ktoré musí prebehnúť každých 16 ms.
+
+### Overenie
+Raz za sekundu offset a min/max prevedeného signálu: offset **1499** (≈ 1,21 V), ticho ≈ **±3500** symetricky okolo 0 (offset je odčítaný správne), reč až ≈ **±21 000** bez orezania:
+
+![PCM](docs/pcm_minmax.png)
+
+Pozn.: šum v tichu (~−19 dBFS v špičke) je oveľa vyšší než pri nahrávkach z telefónu – AGC mikrofónu v tichu zvýši zosilnenie. Dôležité pre prah skriptu na orezávanie (`convert_audio.py`, predvolene −50 dBFS je pre dosku príliš nízko).
+
+➜ **Výsledok:** zvuk v rovnakom formáte, aký očakáva sieť (int16, 16 kHz, stred v nule).
+
+---
+
 ## Ďalšie kroky
+- [x] UART do PC
+- [x] tlačidlo
 - [x] TIM2 → 16 kHz trigger pre ADC
 - [x] ADC + DMA (circular, dvojitý buffer)
-- [ ] odstránenie DC zložky, prevod na int16
-- [ ] streamovanie do PC + Python skript na uloženie `.wav`
-- [ ] nahrávanie 1 s po stlačení tlačidla (zber datasetu)
+- [x] odstránenie DC zložky, prevod na int16
+- [ ] streamovanie int16 do PC + Python skript na uloženie `.wav`
+- [ ] nahrávanie 1 s po stlačení tlačidla (testovacie klipy z dosky)
+- [ ] na finálnej doske: log-spektrogram (Hann → FFT 512 → `log1p`) + orezanie slova ako v `convert_audio.py`

@@ -58,6 +58,7 @@
 
 /* USER CODE BEGIN EV */
 extern volatile uint32_t tc_count;
+extern volatile uint8_t half_ready, full_ready;
 /* USER CODE END EV */
 
 /******************************************************************************/
@@ -207,9 +208,8 @@ void DMA1_Channel1_IRQHandler(void)
 
   /* USER CODE END DMA1_Channel1_IRQn 0 */
   /* USER CODE BEGIN DMA1_Channel1_IRQn 1 */
-	if (LL_DMA_IsActiveFlag_HT1(DMA1)) { LL_DMA_ClearFlag_HT1(DMA1); }
-	if (LL_DMA_IsActiveFlag_TC1(DMA1)) { LL_DMA_ClearFlag_TC1(DMA1); tc_count++; }
-
+	if (LL_DMA_IsActiveFlag_HT1(DMA1)) { LL_DMA_ClearFlag_HT1(DMA1); half_ready = 1; }
+	if (LL_DMA_IsActiveFlag_TC1(DMA1)) { LL_DMA_ClearFlag_TC1(DMA1); full_ready = 1; }
   /* USER CODE END DMA1_Channel1_IRQn 1 */
 }
 
