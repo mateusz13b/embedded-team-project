@@ -82,5 +82,13 @@ void usart2_send_string(const char *str)
 		LL_USART_TransmitData8(USART2, *str++);
 	}
 }
+void usart2_send_bytes(const uint8_t *data, uint32_t len)
+{
+    for (uint32_t i = 0; i < len; i++)
+    {
+        while (!LL_USART_IsActiveFlag_TXE(USART2));
+        LL_USART_TransmitData8(USART2, data[i]);
+    }
+}
 /* USER CODE END 1 */
 

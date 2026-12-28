@@ -7,3 +7,4 @@
 ../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_usart.h:3527:22:LL_USART_TransmitData8	1
 ../Core/Src/usart.c:29:6:MX_USART2_UART_Init	1
 ../Core/Src/usart.c:77:6:usart2_send_string	3
+../Core/Src/usart.c:85:6:usart2_send_bytes	3

@@ -37,6 +37,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define ADC_BUF_LEN 512
+#define REC_SAMPLES 16000     // s
 
 /* USER CODE END PD */
 
@@ -52,6 +53,7 @@ uint16_t adc_buf[ADC_BUF_LEN];
 volatile uint8_t half_ready = 0, full_ready = 0;
 int16_t pcm[ADC_BUF_LEN / 2];      // 256
 uint16_t dc_offset = 0;
+uint32_t rec_left = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -149,9 +151,11 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  static int16_t mn = 32767, mx = -32768;
-	  static uint32_t halves = 0;
 	  const uint16_t *src = 0;
+
+
+	  if (LL_USART_IsActiveFlag_RXNE(USART2) && LL_USART_ReceiveData8(USART2) == 'r')
+	      rec_left = REC_SAMPLES;
 
 	  if (half_ready) { half_ready = 0; src = &adc_buf[0]; }
 	  if (full_ready) { full_ready = 0; src = &adc_buf[ADC_BUF_LEN / 2]; }
@@ -159,16 +163,28 @@ int main(void)
 	  if (src)
 	  {
 	      process_half(src, pcm, ADC_BUF_LEN / 2);
-	      for (uint32_t i = 0; i < ADC_BUF_LEN / 2; i++)
+	      static uint8_t released_cnt = 0, armed = 0;
+	      uint8_t pressed = !LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12);
+
+	      if (!pressed)
 	      {
-	          if (pcm[i] < mn) mn = pcm[i];
-	          if (pcm[i] > mx) mx = pcm[i];
+	          if (released_cnt < 4) released_cnt++;
+	          else armed = 1;
 	      }
-	      if (++halves >= 62)                 // 62.5 половинок в секунду
+	      else
 	      {
-	          sprintf(buf, "off=%u min=%d max=%d\r\n", dc_offset, mn, mx);
-	          usart2_send_string(buf);
-	          halves = 0; mn = 32767; mx = -32768;
+	          released_cnt = 0;
+	          if (armed && rec_left == 0)
+	          {
+	              rec_left = REC_SAMPLES;
+	              armed = 0;
+	          }
+	      }
+	      if (rec_left)
+	      {
+	          uint32_t n = (rec_left < ADC_BUF_LEN / 2) ? rec_left : ADC_BUF_LEN / 2;
+	          usart2_send_bytes((const uint8_t *)pcm, n * 2);   // int16 - 2
+	          rec_left -= n;
 	      }
 	  }
   }

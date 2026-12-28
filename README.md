@@ -262,12 +262,134 @@ Pozn.: šum v tichu (~−19 dBFS v špičke) je oveľa vyšší než pri nahráv
 
 ---
 
+## Krok 7 – Prenos zvuku do PC a uloženie `.wav`
+
+### Prečo
+Doteraz sme videli len čísla. Teraz chceme zvuk z dosky **počuť** – overiť, že reťaz funguje bez skreslenia, orezania a cvakania, a vidieť, aký šum mikrofón reálne má. Zároveň takto vznikajú nahrávky z dosky v rovnakom formáte ako dataset (16 kHz, int16, mono) – na test modelu na skutočnom hardvéri.
+
+### Ako to funguje (protokol)
+1. Python skript (`tools/record.py`) pošle na dosku znak **`r`**.
+2. Doska po prijatí `r` pošle nasledujúce **3 s** zvuku ako **surové bajty**: 48 000 vzoriek × 2 B = 96 000 B.
+3. Skript prijme presne 96 000 B a uloží `rec.wav`.
+
+**Prečo na príkaz a nie nepretržite:** synchronizácia. Keby PC začalo čítať nepretržitý tok uprostred vzorky (od druhého bajtu), všetky dvojice bajtov by boli posunuté a namiesto zvuku by bol šum. Skript preto najprv vyprázdni prijímací buffer a až potom pošle `r` → prvý prijatý bajt je určite začiatok vzorky.
+
+**Prečo surové bajty a nie text (`sprintf`):** text by bol ~3× dlhší (napr. `-12345\r\n` = 8 B namiesto 2 B) a nestíhal by sa preniesť.
+
+**Stíhame?** Polovica bufferu = 512 B × 10 bitov / 921 600 Bd ≈ **5,6 ms**, ďalšia polovica je hotová o **16 ms** → rezerva takmer 3×.
+
+Obe strany sa musia zhodovať (inak vznikne nezmysel):
+
+| | Doska | Skript |
+|---|---|---|
+| rýchlosť, formát | USART2 921600, 8N1 | `serial.Serial("COM3", 921600)` |
+| príkaz | čaká `'r'` | posiela `b"r"` |
+| dĺžka | `REC_SAMPLES` = 48 000 | `N = 16000 * 3` |
+| formát vzorky | int16 little-endian | `dtype="<i2"` |
+| vzorkovanie | TIM2 16 kHz | `setframerate(16000)` |
+
+### Kód na doske
+Funkcia na posielanie podľa dĺžky (`usart.c`) – `usart2_send_string` končí na bajte 0, ale vo zvuku sú nuly bežné:
+```c
+void usart2_send_bytes(const uint8_t *data, uint32_t len)
+{
+    for (uint32_t i = 0; i < len; i++)
+    {
+        while (!LL_USART_IsActiveFlag_TXE(USART2));
+        LL_USART_TransmitData8(USART2, data[i]);
+    }
+}
+```
+Hlavná slučka (`main.c`):
+```c
+if (LL_USART_IsActiveFlag_ORE(USART2)) LL_USART_ClearFlag_ORE(USART2);  // pretečenie príjmu by blokovalo ďalšie bajty
+
+if (LL_USART_IsActiveFlag_RXNE(USART2) && LL_USART_ReceiveData8(USART2) == 'r')
+    rec_left = REC_SAMPLES;                     // RXNE = prišiel bajt; 'r' → začni nahrávať
+
+if (half_ready) { half_ready = 0; src = &adc_buf[0]; }
+if (full_ready) { full_ready = 0; src = &adc_buf[ADC_BUF_LEN / 2]; }
+
+if (src)
+{
+    process_half(src, pcm, ADC_BUF_LEN / 2);    // krok 6: offset + int16
+    if (rec_left)
+    {
+        uint32_t n = (rec_left < ADC_BUF_LEN / 2) ? rec_left : ADC_BUF_LEN / 2;  // posledná časť je kratšia (48 000 nie je násobok 256)
+        usart2_send_bytes((const uint8_t *)pcm, n * 2);                          // int16 = 2 bajty
+        rec_left -= n;
+    }
+}
+```
+**Poradie bajtov:** Cortex-M je **little-endian** – int16 je v pamäti uložený nižším bajtom napred a v tomto poradí ide aj do UART; v Pythone preto `'<i2'`.
+
+### Kód v PC
+`tools/record.py` (pyserial + numpy + modul `wave`): odpočítavanie 3-2-1, vyprázdnenie bufferu, poslanie `r`, prijatie 96 000 B, prevod `np.frombuffer(data, "<i2")`, uloženie WAV (mono, 16 bit, 16 kHz). Pred spustením treba zatvoriť terminál – COM port môže mať otvorený len jeden program.
+
+### Overenie
+`Saved rec.wav: 48000 samples, min -15040, max 18960` – správny počet vzoriek, hodnoty symetricky okolo nuly. V nahrávke je zreteľne počuť hlas, v pozadí jemný šum (AGC mikrofónu).
+
+➜ **Výsledok:** celá reťaz mikrofón → ADC → DMA → int16 → UART → `.wav` funguje.
+
+---
+
+## Krok 8 – Nahrávanie 1 s po stlačení tlačidla
+
+### Prečo
+Dataset tímu má klipy presne **1 s = 16 000 vzoriek** (`convert_audio.py`, notebook `NUM_SAMPLES = 16000`). Potrebujeme rovnaké klipy nahraté **cez dosku** – na overenie, ako model funguje s naším mikrofónom (dataset bol nahraný na telefóny, mikrofón MAX9814 s AGC znie inak). Tlačidlo je pohodlnejšie než príkaz z PC: stlačím → poviem slovo → súbor je uložený. Rovnaké stlačenie neskôr spustí rozpoznávanie na deme.
+
+### Čo sa zmenilo na doske
+- `REC_SAMPLES = 16000` (1 s, ako v datasete; v skripte `N = 16000` – protokol sa musí zhodovať).
+- Nahrávanie spúšťa **stlačenie tlačidla** PA12 (príkaz `'r'` z PC ostáva funkčný).
+- **Ochrana proti zákmitom bez `LL_mDelay`:** tlačidlo sa číta raz pri spracovaní každej polovice bufferu, t. j. každých **16 ms** – prirodzený „časovač“. Nové nahrávanie je povolené (`armed`), len ak bolo tlačidlo **4× za sebou uvoľnené** (~64 ms) a predchádzajúce nahrávanie skončilo. Zákmity pri stlačení aj uvoľnení tak nespustia druhé nahrávanie.
+
+```c
+static uint8_t released_cnt = 0, armed = 0;
+uint8_t pressed = !LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12);  // pull-up: stlačené = 0
+
+if (!pressed)
+{
+    if (released_cnt < 4) released_cnt++;   // uvoľnené ~64 ms → pripravené
+    else armed = 1;
+}
+else
+{
+    released_cnt = 0;
+    if (armed && rec_left == 0)             // nové stlačenie a neprebieha nahrávanie
+    {
+        rec_left = REC_SAMPLES;             // spusti 1 s nahrávania (posielanie ako v kroku 7)
+        armed = 0;
+    }
+}
+```
+`static` – hodnoty sa zachovajú medzi prechodmi slučky.
+
+### Kód v PC
+`tools/record_clips.py <trieda>` – v slučke čaká na 32 000 B (1 s), uloží `clips/<trieda>/<trieda>_000.wav`, `_001` … až do Ctrl+C. Každá trieda (forward, backward, left, right, …) do vlastného priečinka – rovnaká štruktúra ako dataset.
+
+### Overenie
+```
+[test] Stlac tlacidlo a povedz slovo...
+  Saved clips\test\test_014.wav  min -15584 max 15840
+```
+Jedno stlačenie = jeden súbor so slovom (ticho má úroveň ≈ ±3500, reč ≈ ±15 000).
+
+**Zistené problémy:**
+- 4-pinové tlačidlo má vnútri dvojice pinov spojené natrvalo. Ak sú oba vodiče na jednej dvojici, tlačidlo je „stlačené“ stále → nahrávania sa spúšťajú sami. Riešenie: vodiče na **diagonálne** piny (vždy rôzne dvojice).
+- Hodnota **−24 000** = (0 − 1499) · 16 → ADC na 0 V, signál orezaný. Príčina: cvaknutie tlačidla na tom istom breadboarde sa prenesie do mikrofónu ako silný úder. Riešenie: tlačidlo ďalej od mikrofónu, prípadne oneskoriť začiatok nahrávania o ~100 ms.
+
+➜ **Výsledok:** nahrávanie klipov z dosky vo formáte datasetu jedným stlačením.
+
+---
+
 ## Ďalšie kroky
 - [x] UART do PC
 - [x] tlačidlo
 - [x] TIM2 → 16 kHz trigger pre ADC
 - [x] ADC + DMA (circular, dvojitý buffer)
 - [x] odstránenie DC zložky, prevod na int16
-- [ ] streamovanie int16 do PC + Python skript na uloženie `.wav`
-- [ ] nahrávanie 1 s po stlačení tlačidla (testovacie klipy z dosky)
+- [x] streamovanie int16 do PC + Python skript na uloženie `.wav`
+- [x] nahrávanie 1 s po stlačení tlačidla (testovacie klipy z dosky)
+- [ ] test modelu na klipoch z dosky (`convert_audio.py` s prahom ~ −20…−25 dBFS → model)
+- [ ] log-spektrum jedného rámca na MCU (Hann → FFT 512 → `log1p`) + porovnanie s Pythonom
 - [ ] na finálnej doske: log-spektrogram (Hann → FFT 512 → `log1p`) + orezanie slova ako v `convert_audio.py`

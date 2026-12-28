@@ -40,6 +40,7 @@ void MX_USART2_UART_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 void usart2_send_string(const char *str);
+void usart2_send_bytes(const uint8_t *data, uint32_t len);
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus
