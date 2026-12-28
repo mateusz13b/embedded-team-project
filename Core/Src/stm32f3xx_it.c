@@ -57,7 +57,6 @@
 /* External variables --------------------------------------------------------*/
 
 /* USER CODE BEGIN EV */
-extern volatile uint32_t tc_count;
 extern volatile uint8_t half_ready, full_ready;
 /* USER CODE END EV */
 

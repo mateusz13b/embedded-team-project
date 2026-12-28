@@ -1,6 +1,0 @@
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_bus.h:535:22:LL_APB1_GRP1_EnableClock	24	static
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_tim.h:1613:22:LL_TIM_DisableARRPreload	16	static
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_tim.h:3390:22:LL_TIM_SetClockSource	16	static
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_tim.h:3436:22:LL_TIM_SetTriggerOutput	16	static
-../Drivers/STM32F3xx_HAL_Driver/Inc/stm32f3xx_ll_tim.h:3536:22:LL_TIM_DisableMasterSlaveMode	16	static
-../Core/Src/tim.c:28:6:MX_TIM2_Init	32	static
