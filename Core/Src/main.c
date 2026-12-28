@@ -27,6 +27,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include <string.h>        // memcpy
+#include "spectro.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -37,7 +39,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define ADC_BUF_LEN 512
-#define REC_SAMPLES 16000     // s
+#define REC_SAMPLES 16000     // 1 s
 
 /* USER CODE END PD */
 
@@ -54,6 +56,10 @@ volatile uint8_t half_ready = 0, full_ready = 0;
 int16_t pcm[ADC_BUF_LEN / 2];      // 256
 uint16_t dc_offset = 0;
 uint32_t rec_left = 0;
+int16_t frame[SPEC_N];      // 512
+float   spec[SPEC_BINS];    // 257
+uint8_t  f_req = 0;          // vyziadany ramec?
+uint32_t f_fill = 0;         // kolko vzoriek je uz v ramci
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -84,7 +90,6 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-	char buf[48];
 
   /* USER CODE END 1 */
 
@@ -141,6 +146,9 @@ int main(void)
   for (uint32_t i = 0; i < ADC_BUF_LEN; i++) sum += adc_buf[i];
   dc_offset = sum / ADC_BUF_LEN;
   half_ready = 0;
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->CYCCNT = 0;
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 
   /* USER CODE END 2 */
 
@@ -153,9 +161,14 @@ int main(void)
     /* USER CODE BEGIN 3 */
 	  const uint16_t *src = 0;
 
+	  if (LL_USART_IsActiveFlag_ORE(USART2)) LL_USART_ClearFlag_ORE(USART2);
 
-	  if (LL_USART_IsActiveFlag_RXNE(USART2) && LL_USART_ReceiveData8(USART2) == 'r')
-	      rec_left = REC_SAMPLES;
+	  if (LL_USART_IsActiveFlag_RXNE(USART2))
+	  {
+	      uint8_t c = LL_USART_ReceiveData8(USART2);
+	      if (c == 'r') rec_left = REC_SAMPLES;
+	      else if (c == 'f') { f_req = 1; f_fill = 0; }
+	  }
 
 	  if (half_ready) { half_ready = 0; src = &adc_buf[0]; }
 	  if (full_ready) { full_ready = 0; src = &adc_buf[ADC_BUF_LEN / 2]; }
@@ -163,6 +176,24 @@ int main(void)
 	  if (src)
 	  {
 	      process_half(src, pcm, ADC_BUF_LEN / 2);
+
+		  if (f_req)
+		  {
+		      memcpy(&frame[f_fill], pcm, sizeof(pcm));    // + 256
+		      f_fill += ADC_BUF_LEN / 2;
+		      if (f_fill >= SPEC_N)                        // 512 from 2
+		      {
+		          uint32_t t0 = DWT->CYCCNT;
+		          spectro_frame(frame, spec);
+		          uint32_t cyc = DWT->CYCCNT - t0;
+
+		          usart2_send_bytes((const uint8_t *)frame, sizeof(frame));
+		          usart2_send_bytes((const uint8_t *)spec,  sizeof(spec));
+		          usart2_send_bytes((const uint8_t *)&cyc,  sizeof(cyc));
+		          f_req = 0;
+		      }
+		  }
+
 	      static uint8_t released_cnt = 0, armed = 0;
 	      uint8_t pressed = !LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12);
 

@@ -382,6 +382,62 @@ Jedno stlačenie = jeden súbor so slovom (ticho má úroveň ≈ ±3500, reč �
 
 ---
 
+## Krok 9a – Log-spektrum jedného rámca na MCU a porovnanie s Pythonom
+
+### Prečo
+Sieť sa nepozerá na zvuk, ale na **log-spektrogram**: 61 rámcov po 512 vzoriek (posun 256), z každého spektrum s 257 frekvenciami. Na finálnej doske ho bude počítať MCU. Ak by sa výpočet na MCU **čo i len trochu líšil** od Pythonu pri tréningu (iné okno, mierka, normalizácia FFT), sieť by dostala „cudzie“ príznaky a mýlila by sa, hoci by všetko „fungovalo“. Preto najprv overíme najrizikovejšiu časť – **jeden rámec** – a porovnáme čísla.
+
+Celý spektrogram sa na F303K8 nezmestí (12 KB RAM: 1 s zvuku = 32 KB, spektrogram int8 = 15,7 KB), jeden rámec áno (~6 KB). Modul `spectro.c` nezávisí od periférií → prenesie sa na finálnu dosku bez zmeny.
+
+### Čo sa počíta (parametre z notebooku tímu – `make_features` a JSON metadáta)
+1. 512 vzoriek int16 → `/ 32768` → rozsah −1…1 (ako `tf.audio.decode_wav`);
+2. **periodické Hannovo okno** `0.5 − 0.5·cos(2πn/512)` – plynulo stlmí okraje rámca; bez neho by ostrý zlom na okrajoch vytvoril v spektre falošné frekvencie;
+3. **FFT 512**, bez normalizácie (ako `tf.signal.stft`);
+4. **modul** `|X[k]|` – amplitúda každej frekvencie; len 257 hodnôt (0…8 kHz), zvyšok je pri reálnom signáli symetrický;
+5. **`log1p`** = log(1 + x) – stlačí veľký rozsah amplitúd (podobne ako vnímanie ucha).
+
+### FFT
+CMSIS-DSP (`arm_rfft_fast_f32`) vo verzii z balíka F3 pri inicializácii pripojí tabuľky pre všetky veľkosti FFT (desiatky KB) – na 64 KB Flash F303K8 riziko. Preto vlastná **radix-2 FFT (Cooley–Tukey)** v `spectro.c`: (1) preusporiadanie podľa bitovo obráteného indexu, (2) „motýlikové“ operácie, ktoré spájajú FFT dĺžky N/2 na N. Definícia `X[k] = Σ x[n]·e^(−j2πkn/N)` je rovnaká ako v numpy/TensorFlow. Na finálnej doske sa nahradí CMSIS-DSP (rýchlejšie, s tabuľkami).
+
+### Protokol a kód
+PC pošle `'f'` → doska zloží rámec z **dvoch po sebe idúcich polovíc** bufferu (2 × 256 = 512), vypočíta spektrum a pošle: 512 × int16 (vzorky) | 257 × float32 (spektrum) | uint32 (čas). Python (`tools/verify_fft.py`) vypočíta spektrum **z tých istých vzoriek** cez numpy a porovná.
+
+```c
+if (f_req)
+{
+    memcpy(&frame[f_fill], pcm, sizeof(pcm));   // pridaj 256 vzoriek
+    f_fill += ADC_BUF_LEN / 2;
+    if (f_fill >= SPEC_N)                       // rámec 512 je kompletný
+    {
+        uint32_t t0 = DWT->CYCCNT;
+        spectro_frame(frame, spec);             // Hann → FFT → |X| → log1p
+        uint32_t cyc = DWT->CYCCNT - t0;        // počet taktov výpočtu
+        usart2_send_bytes((const uint8_t *)frame, sizeof(frame));
+        usart2_send_bytes((const uint8_t *)spec,  sizeof(spec));
+        usart2_send_bytes((const uint8_t *)&cyc,  sizeof(cyc));
+        f_req = 0;
+    }
+}
+```
+**Meranie času:** DWT (Data Watchpoint and Trace) – blok jadra Cortex-M4; register `CYCCNT` sa zvyšuje každý takt (64 MHz). Čas = rozdiel / 64 000 000.
+
+### Overenie
+```
+Frame: min -2512 max 1968
+Spektrum: max 0.9714 (bin 2 = 62 Hz)
+Max rozdiel MCU vs Python: 1.21e-07 (bin 126)
+OK - zhoda
+Cas vypoctu na MCU: 948399 cyklov = 14.82 ms (rozpocet: 16 ms na ramec)
+```
+![FFT](docs/fft_compare.png)
+
+- **Rozdiel 1,2·10⁻⁷** = presnosť float32 → výpočet na MCU je **zhodný** s Pythonom (krivky na grafe sa prekrývajú).
+- **Čas 14,8 ms** – tesne pod 16 ms (posun rámca). Na nepretržité spracovanie v reálnom čase je to na hrane; spomaľuje hlavne výpočet `cosf`/`sinf` pri každom volaní. Rezerva: predpočítané tabuľky okna a twiddle faktorov alebo CMSIS-DSP na finálnej doske. Pri režime „stlač tlačidlo“ (1 s klip → 61 rámcov) by to aj teraz trvalo ≈ 0,9 s po nahraní – prijateľné.
+
+➜ **Výsledok:** jadro predspracovania pre sieť (Hann → FFT → `log1p`) je na MCU overené proti referencii.
+
+---
+
 ## Ďalšie kroky
 - [x] UART do PC
 - [x] tlačidlo
@@ -391,5 +447,5 @@ Jedno stlačenie = jeden súbor so slovom (ticho má úroveň ≈ ±3500, reč �
 - [x] streamovanie int16 do PC + Python skript na uloženie `.wav`
 - [x] nahrávanie 1 s po stlačení tlačidla (testovacie klipy z dosky)
 - [ ] test modelu na klipoch z dosky (`convert_audio.py` s prahom ~ −20…−25 dBFS → model)
-- [ ] log-spektrum jedného rámca na MCU (Hann → FFT 512 → `log1p`) + porovnanie s Pythonom
+- [x] log-spektrum jedného rámca na MCU (Hann → FFT 512 → `log1p`) + porovnanie s Pythonom
 - [ ] na finálnej doske: log-spektrogram (Hann → FFT 512 → `log1p`) + orezanie slova ako v `convert_audio.py`

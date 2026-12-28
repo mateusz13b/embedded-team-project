@@ -2,6 +2,7 @@
 "./Core/Src/dma.o"
 "./Core/Src/gpio.o"
 "./Core/Src/main.o"
+"./Core/Src/sceptro.o"
 "./Core/Src/stm32f3xx_it.o"
 "./Core/Src/syscalls.o"
 "./Core/Src/sysmem.o"
