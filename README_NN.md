@@ -1,6 +1,6 @@
 # Dataset and neural network (PC part)
 
-This branch turns voice recordings into a small INT8 TensorFlow Lite model that recognises four Slovak commands. The project as a whole is described in [README.md](README.md).
+This branch turns voice recordings into a small INT8 TensorFlow Lite model that recognises four Slovak commands. The project as a whole is described in the [README on `main`](https://github.com/mateusz13b/embedded-team-project/blob/main/README.md).
 
 ```text
 OGG recordings -> convert_audio.py -> 1 s WAV clips -> voice_commands.ipynb -> INT8 model -> mic_test.py / STM32
