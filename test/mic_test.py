@@ -31,8 +31,8 @@ class Recognizer:
         self.input = self.interpreter.get_input_details()[0]
         self.output = self.interpreter.get_output_details()[0]
 
-    def predict(self, samples):
-        """Return one score per class for a one-second PCM16 clip."""
+    def model_input(self, samples):
+        """Turn a one-second PCM16 clip into the INT8 spectrogram the model expects."""
         settings = self.metadata["features"]
         stft = tf.signal.stft(
             np.asarray(samples, dtype=np.float32) / 32768,
@@ -43,8 +43,11 @@ class Recognizer:
         )
         features = np.log1p(np.abs(stft.numpy()))[np.newaxis, ..., np.newaxis]
         scale, zero_point = self.input["quantization"]
-        quantized = np.clip(np.rint(features / scale + zero_point), -128, 127).astype(np.int8)
-        self.interpreter.set_tensor(self.input["index"], quantized)
+        return np.clip(np.rint(features / scale + zero_point), -128, 127).astype(np.int8)
+
+    def predict(self, samples):
+        """Return one score per class for a one-second PCM16 clip."""
+        self.interpreter.set_tensor(self.input["index"], self.model_input(samples))
         self.interpreter.invoke()
         result = self.interpreter.get_tensor(self.output["index"])[0].astype(np.float32)
         scale, zero_point = self.output["quantization"]

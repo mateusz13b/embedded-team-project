@@ -16,7 +16,7 @@ OGG recordings -> convert_audio.py -> 1 s WAV clips -> voice_commands.ipynb -> I
 | 3 | `right` | vpravo |
 | 4 | `unknown` | anything else: other words, noise, silence |
 
-There are **five** outputs, not the six listed in the project README: noise and silence are part of `unknown`. Index 4 must not show an arrow.
+There are **five** outputs, not the six listed in the project README: noise and silence are part of `unknown`. Index 4 must not show an arrow; `lcd/arrow.c` draws a sad face for it.
 
 ## Files
 
@@ -26,6 +26,9 @@ There are **five** outputs, not the six listed in the project README: noise and 
 | `voice_commands.ipynb` | Trains the network and exports the model |
 | `test/mic_test.py` | Tries the exported model with a PC microphone |
 | `artifacts/voice_commands_int8.tflite` | The model for the board |
+| `test/make_reference.py` | Creates the reference header below from a WAV file |
+| `artifacts/model_reference.h` | Known input and expected output for checking the board, made from a public English clip |
+| `lcd/arrow.c`, `lcd/arrow.h` | Draws an arrow or a sad face for a model output |
 | `artifacts/metadata.json` | Class order, spectrogram settings, quantization, file split |
 
 The recordings are not in the repository because they are people's voices. Without them you can still run `mic_test.py`, but not the training.
@@ -87,5 +90,7 @@ The first row comes from the validation run, the other two from the exported INT
 - Import `voice_commands_int8.tflite` into STM32Cube.AI.
 - The firmware must compute the same input: 16,000 samples at 16 kHz divided by 32768, periodic Hann window of 512, step 256, FFT 512, then `log(1 + magnitude)`, with no other normalisation.
 - Convert the input to INT8 with the scale and zero point from `metadata.json`.
-- Before testing with the microphone, compare one PC input and output with the board.
-- Flash, RAM and inference time have not been measured yet. The model file is 17 KB, but that is not the memory use on the board.
+- Before testing with the microphone, include `model_reference.h`: feed `ref_input` to the network and compare the result with `ref_output`. A difference of a few units is normal. `ref_pcm` checks the spectrogram code the same way against `ref_input`.
+- To show the result, call `arrow_draw(framebuffer, index)` from `lcd/arrow.c` with the index of the highest output. It needs a 480x272 RGB565 framebuffer; setting up LTDC and the memory for it is not included. Index 4 shows a sad face. Checked on a PC only.
+- ST Edge AI Core 4.1 estimate for STM32H7: 10.6 KiB of Flash for the weights, 15.3 KiB of RAM including the input and output buffers, 1.84 million MACC. The runtime library, audio buffer and spectrogram code are extra. On 100 clips the generated C code gave exactly the same output as the TFLite model on a PC.
+- Inference time and the total Flash and RAM have not been measured on the board yet.
