@@ -17,23 +17,23 @@ Systém musí okrem podporovaných povelov rozpoznať aj neznáme slová, hluk a
 
 | Komponent | Odporúčaný model | Účel |
 |---|---|---|
-| Vývojová doska | **NUCLEO-H743ZI2** | Hlavná riadiaca jednotka systému |
-| Mikrokontrolér | **STM32H743ZIT6** | Spracovanie zvuku a spúšťanie neurónovej siete |
+| Vývojová doska | **STM32H745I-DISCO** | Hlavná riadiaca jednotka systému |
+| Mikrokontrolér | **STM32H745XIH6** (Cortex-M7 + Cortex-M4, 2 MB Flash, 1 MB RAM) | Spracovanie zvuku a spúšťanie neurónovej siete |
 | Mikrofónová doska | **X-NUCLEO-CCA02M2** | Digitálny MEMS mikrofón s rozhraním PDM |
 | Mikrofón | **MP34DT06J** | Zachytávanie hlasových povelov |
-| Displej | **OLED SSD1306, 128×64, I²C, 0,96"** | Zobrazenie smerových šípok |
+| Displej | **vstavaný dotykový LCD 4,3", 480×272, RGB** (súčasť dosky) | Zobrazenie smerových šípok |
 | Stavový LED | **Kingbright WP59EGW/CA** alebo bežný LED 5 mm | Indikácia stavu zariadenia |
 | Rezistor | **330 Ω** | Obmedzenie prúdu LED |
 | Prepojovacie vodiče | Dupont vodiče | Prepojenie modulov |
 | Napájanie/programovanie | USB kábel | Napájanie dosky a nahrávanie programu |
 | Montáž | Nepájivé kontaktné pole | Jednoduché zapojenie komponentov |
 
-Doska NUCLEO-H743ZI2 obsahuje integrovaný programátor a debugger ST-LINK, preto nie je potrebný samostatný programátor.
+Doska STM32H745I-DISCO obsahuje integrovaný programátor a debugger STLINK-V3E aj displej, preto nie je potrebný samostatný programátor ani externý displej.
 
 ### Navrhované rozhrania mikrokontroléra
 
 - **SAI alebo DFSDM + DMA** – príjem zvuku z digitálneho mikrofónu;
-- **I²C** – komunikácia s OLED displejom;
+- **LTDC** – ovládanie vstavaného LCD displeja;
 - **GPIO** – ovládanie stavového LED;
 - **UART/USB** – diagnostika a odosielanie údajov do počítača;
 - **Flash a RAM** – uloženie programu, zvukových bufferov a neurónovej siete;
@@ -56,7 +56,7 @@ TinyML neurónová sieť
    ↓
 Rozpoznaný povel
    ↓
-OLED displej a stavový LED
+LCD displej a stavový LED
 ```
 
 Neurónová sieť bude mať šesť výstupných kategórií: dopredu, dozadu, vľavo, vpravo, neznáme slovo a hluk alebo ticho.
@@ -82,13 +82,13 @@ Neurónová sieť bude mať šesť výstupných kategórií: dopredu, dozadu, v�
 - implementovať MFCC alebo spektrogram;
 - navrhnúť a natrénovať malú CNN sieť;
 - vykonať INT8 kvantizáciu;
-- vytvoriť ovládač pre OLED SSD1306;
+- pripraviť vykresľovanie na vstavaný LCD displej;
 - zmerať využitie Flash, RAM a čas inferencie priamo na STM32.
 
 ### Člen 3 (Aleksandr Bobrov) – Displej, LED a integrácia systému
 
 - konvertovať a integrovať model pomocou STM32Cube.AI;
-- nakonfigurovať I²C rozhranie STM32;
+- nakonfigurovať rozhranie LTDC pre vstavaný LCD displej;
 - vykresliť šípky pre štyri smery;
 - pripojiť a ovládať stavový LED cez GPIO;
 - vytvoriť hlavný programový cyklus;
@@ -108,4 +108,4 @@ Neurónová sieť bude mať šesť výstupných kategórií: dopredu, dozadu, v�
 
 Počas testovania bude potrebné overiť presnosť rozpoznania povelov, počet falošných aktivácií, správanie pri hluku a tichu, reakčný čas, využitie Flash a RAM a funkčnosť pri hlasoch osôb, ktoré neboli použité pri trénovaní.
 
-Výsledkom projektu bude samostatné zariadenie na báze STM32, ktoré dokáže v reálnom čase rozpoznávať hlasové povely a zobrazovať príslušný smer na OLED displeji.
+Výsledkom projektu bude samostatné zariadenie na báze STM32, ktoré dokáže v reálnom čase rozpoznávať hlasové povely a zobrazovať príslušný smer na vstavanom LCD displeji.
