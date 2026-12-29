@@ -26,9 +26,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include <stdio.h>
 #include <string.h>        // memcpy
-#include "spectro.h"
+#include "audio.h"         // snimanie zvuku (modul audio.c + audio_port_f3.c)
+#include "spectro.h"       // log-spektrum ramca (krok 9a)
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -38,8 +38,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define ADC_BUF_LEN 512
-#define REC_SAMPLES 16000     // 1 s
+#define REC_SAMPLES 16000     // 1 s nahravania (format datasetu)
 
 /* USER CODE END PD */
 
@@ -51,13 +50,10 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-uint16_t adc_buf[ADC_BUF_LEN];
-volatile uint8_t half_ready = 0, full_ready = 0;
-int16_t pcm[ADC_BUF_LEN / 2];      // 256
-uint16_t dc_offset = 0;
-uint32_t rec_left = 0;
-int16_t frame[SPEC_N];      // 512
-float   spec[SPEC_BINS];    // 257
+/* Testovacia aplikacia: nahravanie do PC ('r' alebo tlacidlo) a overenie spektra ('f') */
+uint32_t rec_left = 0;       // kolko vzoriek este poslat do PC
+int16_t  frame[SPEC_N];      // 512 vzoriek ramca (2 bloky)
+float    spec[SPEC_BINS];    // 257 hodnot spektra
 uint8_t  f_req = 0;          // vyziadany ramec?
 uint32_t f_fill = 0;         // kolko vzoriek je uz v ramci
 /* USER CODE END PV */
@@ -70,16 +66,7 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static void process_half(const uint16_t *src, int16_t *dst, uint32_t n)
-{
-    for (uint32_t i = 0; i < n; i++)
-    {
-        int32_t s = ((int32_t)src[i] - dc_offset) * 16;
-        if (s > 32767)  s = 32767;      // ochrana proti preteceniu
-        if (s < -32768) s = -32768;
-        dst[i] = (int16_t)s;
-    }
-}
+
 /* USER CODE END 0 */
 
 /**
@@ -123,30 +110,9 @@ int main(void)
   MX_USART2_UART_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  LL_ADC_StartCalibration(ADC1, LL_ADC_SINGLE_ENDED);
-  while (LL_ADC_IsCalibrationOnGoing(ADC1));
-  LL_mDelay(1);
-  LL_ADC_Enable(ADC1);
-  while (!LL_ADC_IsActiveFlag_ADRDY(ADC1));
+  audio_init();                                   // ADC + DMA + TIM2, zmeranie DC offsetu
 
-  LL_DMA_ConfigAddresses(DMA1, LL_DMA_CHANNEL_1,
-          LL_ADC_DMA_GetRegAddr(ADC1, LL_ADC_DMA_REG_REGULAR_DATA),
-          (uint32_t)adc_buf,
-          LL_DMA_DIRECTION_PERIPH_TO_MEMORY);
-  LL_DMA_SetDataLength(DMA1, LL_DMA_CHANNEL_1, ADC_BUF_LEN);
-  LL_DMA_EnableIT_HT(DMA1, LL_DMA_CHANNEL_1);
-  LL_DMA_EnableIT_TC(DMA1, LL_DMA_CHANNEL_1);
-  LL_DMA_EnableChannel(DMA1, LL_DMA_CHANNEL_1);
-
-  LL_ADC_REG_StartConversion(ADC1);
-  LL_TIM_EnableCounter(TIM2);
-  while (!full_ready);
-  full_ready = 0;
-  uint32_t sum = 0;
-  for (uint32_t i = 0; i < ADC_BUF_LEN; i++) sum += adc_buf[i];
-  dc_offset = sum / ADC_BUF_LEN;
-  half_ready = 0;
-  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;  // pocitadlo taktov DWT (meranie casu)
   DWT->CYCCNT = 0;
   DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 
@@ -159,10 +125,8 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  const uint16_t *src = 0;
-
+	  /* prikazy z PC: 'r' = nahraj 1 s, 'f' = posli spektrum jedneho ramca */
 	  if (LL_USART_IsActiveFlag_ORE(USART2)) LL_USART_ClearFlag_ORE(USART2);
-
 	  if (LL_USART_IsActiveFlag_RXNE(USART2))
 	  {
 	      uint8_t c = LL_USART_ReceiveData8(USART2);
@@ -170,51 +134,33 @@ int main(void)
 	      else if (c == 'f') { f_req = 1; f_fill = 0; }
 	  }
 
-	  if (half_ready) { half_ready = 0; src = &adc_buf[0]; }
-	  if (full_ready) { full_ready = 0; src = &adc_buf[ADC_BUF_LEN / 2]; }
-
-	  if (src)
+	  const int16_t *blk = audio_poll();              // 256 novych vzoriek alebo NULL
+	  if (blk)
 	  {
-	      process_half(src, pcm, ADC_BUF_LEN / 2);
+	      if (audio_button_pressed() && rec_left == 0)  // tlacidlo = nahraj 1 s
+	          rec_left = REC_SAMPLES;
 
-		  if (f_req)
-		  {
-		      memcpy(&frame[f_fill], pcm, sizeof(pcm));    // + 256
-		      f_fill += ADC_BUF_LEN / 2;
-		      if (f_fill >= SPEC_N)                        // 512 from 2
-		      {
-		          uint32_t t0 = DWT->CYCCNT;
-		          spectro_frame(frame, spec);
-		          uint32_t cyc = DWT->CYCCNT - t0;
-
-		          usart2_send_bytes((const uint8_t *)frame, sizeof(frame));
-		          usart2_send_bytes((const uint8_t *)spec,  sizeof(spec));
-		          usart2_send_bytes((const uint8_t *)&cyc,  sizeof(cyc));
-		          f_req = 0;
-		      }
-		  }
-
-	      static uint8_t released_cnt = 0, armed = 0;
-	      uint8_t pressed = !LL_GPIO_IsInputPinSet(GPIOA, LL_GPIO_PIN_12);
-
-	      if (!pressed)
+	      if (f_req)                                    // krok 9a: ramec 512 = 2 bloky
 	      {
-	          if (released_cnt < 4) released_cnt++;
-	          else armed = 1;
-	      }
-	      else
-	      {
-	          released_cnt = 0;
-	          if (armed && rec_left == 0)
+	          memcpy(&frame[f_fill], blk, AUDIO_BLOCK * sizeof(int16_t));
+	          f_fill += AUDIO_BLOCK;
+	          if (f_fill >= SPEC_N)
 	          {
-	              rec_left = REC_SAMPLES;
-	              armed = 0;
+	              uint32_t t0 = DWT->CYCCNT;
+	              spectro_frame(frame, spec);
+	              uint32_t cyc = DWT->CYCCNT - t0;
+
+	              usart2_send_bytes((const uint8_t *)frame, sizeof(frame));
+	              usart2_send_bytes((const uint8_t *)spec,  sizeof(spec));
+	              usart2_send_bytes((const uint8_t *)&cyc,  sizeof(cyc));
+	              f_req = 0;
 	          }
 	      }
-	      if (rec_left)
+
+	      if (rec_left)                                 // krok 7/8: posielanie do PC
 	      {
-	          uint32_t n = (rec_left < ADC_BUF_LEN / 2) ? rec_left : ADC_BUF_LEN / 2;
-	          usart2_send_bytes((const uint8_t *)pcm, n * 2);   // int16 - 2
+	          uint32_t n = (rec_left < AUDIO_BLOCK) ? rec_left : AUDIO_BLOCK;
+	          usart2_send_bytes((const uint8_t *)blk, n * sizeof(int16_t));
 	          rec_left -= n;
 	      }
 	  }

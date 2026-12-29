@@ -20,6 +20,8 @@ mikrofón MAX9814 ──► ADC1 (PA0) ──► DMA ──► adc_buf[512] ─�
                         ▲
                  TIM2 TRGO 16 kHz
 ```
+> **Pre ďalších členov tímu:** hotová časť je zabalená do modulu `audio` s jednoduchým rozhraním – pozri [Štruktúra kódu a integrácia](#štruktúra-kódu-a-integrácia). Kroky 1–9a nižšie opisujú, **ako** a **prečo** vznikla; úryvky kódu v nich ukazujú vývoj (pôvodne všetko v `main.c`), finálna podoba je v `audio.c` / `audio_port_f3.c`.
+
 Každý krok nižšie pridáva jeden článok tejto reťaze. Ku každému je uvedené **prečo** ho potrebujeme, **čo** sme nastavili/napísali, **čo robí** kód a **odkiaľ** hodnoty pochádzajú.
 
 ## Hardvér
@@ -438,6 +440,81 @@ Cas vypoctu na MCU: 948399 cyklov = 14.82 ms (rozpocet: 16 ms na ramec)
 
 ---
 
+## Štruktúra kódu a integrácia
+
+### Prečo modul
+Pôvodne bola celá logika v `main.c` – na prenos do iného projektu by ju bolo treba vyberať po kúskoch a rozumieť každému riadku. Preto je rozdelená na:
+- časť **nezávislú od čipu** (buffer, offset, int16, tlačidlo) – kopíruje sa bez zmeny,
+- malú **hardvérovú časť** (ADC, DMA, časovač, príznaky prerušení) – jediné miesto, ktoré sa mení pri inom čipe.
+
+Ak zvuk nefunguje, chyba je v module audio alebo v `audio_port_*.c`; ak zvuk funguje a výsledok nie, chyba je ďalej v reťazi (spektrum, model, displej).
+
+### Súbory
+| Súbor | Čo robí | Pri prenose na iný čip |
+|---|---|---|
+| `Core/Inc/audio.h`, `Core/Src/audio.c` | rozhranie a logika: dvojitý buffer, meranie DC offsetu, prevod na int16, tlačidlo s ochranou proti zákmitom, počítadlo stratených blokov | **kopírovať bez zmeny** |
+| `Core/Inc/audio_port.h` | rozhranie hardvérovej vrstvy (3 funkcie) | kopírovať bez zmeny |
+| `Core/Src/audio_port_f3.c` | hardvér STM32F303: kalibrácia + zapnutie ADC, DMA1 Channel1, TIM2, PA12 | **nahradiť** `audio_port_f4.c` |
+| `port/audio_port_f4.c` | **šablóna** pre STM32F411RE: DMA2 Stream0, bez kalibrácie, tlačidlo B1 (PC13) | skopírovať do `Core/Src/` projektu F4 |
+| `Core/Inc/spectro.h`, `Core/Src/spectro.c` | log-spektrum rámca 512 (Hann → FFT → `log1p`), overené proti numpy | kopírovať bez zmeny (neskôr FFT → CMSIS-DSP) |
+| `Core/Src/main.c` | **testovacia aplikácia**: nahrávanie do PC (`'r'`/tlačidlo), overenie spektra (`'f'`) | nekopírovať – len ukážka použitia |
+| `tools/*.py` | `record.py`, `record_clips.py`, `verify_fft.py` – PC strana | používať tak, ako sú |
+
+`port/audio_port_f4.c` je mimo `Core/Src`, aby sa v projekte F303 neprekladal.
+
+### Rozhranie (`audio.h`)
+```c
+void           audio_init(void);            // raz po MX_..._Init(): spustí ADC/DMA/TIM, zmeria offset (~32 ms)
+const int16_t *audio_poll(void);            // nový blok 256 × int16 (16 ms zvuku) alebo NULL
+uint8_t        audio_button_pressed(void);  // 1 = nové stlačenie (raz na stlačenie)
+uint32_t       audio_overruns(void);        // počet stratených blokov – má byť 0
+uint16_t       audio_dc_offset(void);       // zmeraný offset (~1500)
+```
+**Záruky (kontrakt):** blok má vždy `AUDIO_BLOCK` = 256 vzoriek, 16 kHz, mono, int16, stred v nule – rovnaký formát ako dataset (`int16 / 32768` v notebooku). Bloky idú za sebou bez medzier. Blok je platný do ďalšieho volania `audio_poll()` a treba ho spracovať do **16 ms**; ak CPU nestihne (napr. dlhý výpočet modelu), zvýši sa `audio_overruns()`.
+
+Použitie v `main.c`:
+```c
+/* USER CODE BEGIN Includes */
+#include "audio.h"
+/* USER CODE BEGIN 2 */
+audio_init();
+/* USER CODE BEGIN 3 */
+const int16_t *blk = audio_poll();
+if (blk)
+{
+    /* napr.: skopíruj do bufferu 1 s (16 000 vzoriek) -> spektrogram -> model */
+    if (audio_button_pressed()) { /* začni nahrávať povel */ }
+}
+```
+A v obsluhe prerušenia DMA (`stm32xxxx_it.c`), blok `USER CODE`:
+```c
+audio_port_dma_irq();
+```
+
+### Obsadené prostriedky (pozor na konflikty s displejom/LED)
+| | F303K8 (táto doska) | F411RE (šablóna) |
+|---|---|---|
+| mikrofón | PA0 = A0, ADC1_IN1 | PA0 = A0, ADC1_IN0 |
+| časovač | TIM2 (TRGO) | TIM2 (TRGO) |
+| DMA | DMA1 Channel1 | DMA2 Stream0 Channel0 |
+| tlačidlo | PA12 = D2, pull-up | PC13 = modré B1 |
+| UART (len testy/nahrávanie) | USART2 PA2/PA15 | USART2 PA2/PA3 |
+| RAM | 1 KB buffer + 0,5 KB blok | rovnako |
+
+### Prenos na NUCLEO-F411RE – postup
+1. **CubeMX** podľa hlavičky v `port/audio_port_f4.c`: ADC1 IN0 s triggrom TIM2 TRGO (rising), DMA Continuous Requests, DMA2 Stream0 Circular Half Word + prerušenie, TIM2 PSC = 0 a **ARR = f_TIM / 16 000 − 1** (f_TIM z Clock Configuration: 84 MHz → 5249, 100 MHz → 6249), PC13 ako GPIO_Input. Drivery LL.
+2. Skopírovať `audio.h`, `audio_port.h`, `spectro.h` → `Core/Inc`; `audio.c`, `spectro.c`, `port/audio_port_f4.c` → `Core/Src`.
+3. Do `DMA2_Stream0_IRQHandler` pridať `audio_port_dma_irq();`, do `main.c` `audio_init()` a `audio_poll()`.
+4. **Overiť** (šablóna F4 je preložená s LL knižnicou F4, ale na doske netestovaná):
+   - `audio_dc_offset()` ≈ 1500 (pri MAX9814 a 3,3 V) – ADC meria;
+   - za 1 s príde **62–63 blokov** (16 000 / 256 = 62,5) – časovač je na 16 kHz;
+   - `audio_overruns()` = 0;
+   - nahratie cez `tools/record.py` (po pridaní UART ako v `main.c` tohto projektu) – hlas znie normálne (nie nižšie/rýchlejšie).
+
+**Rozdiely F3 → F4, ktoré šablóna už rieši:** F4 nemá kalibráciu ADC (`ADCAL`); ADC obsluhuje DMA2 Stream0 namiesto DMA1 Channel1 (príznaky `HT0/TC0`, obsluha `DMA2_Stream0_IRQHandler`); externý trigger sa povolí cez `LL_ADC_REG_StartConversionExtTrig`; vzorkovacie časy F4 sú 3/15/28/56/84/… cyklov (61.5 neexistuje → 84).
+
+---
+
 ## Ďalšie kroky
 - [x] UART do PC
 - [x] tlačidlo
@@ -448,4 +525,5 @@ Cas vypoctu na MCU: 948399 cyklov = 14.82 ms (rozpocet: 16 ms na ramec)
 - [x] nahrávanie 1 s po stlačení tlačidla (testovacie klipy z dosky)
 - [ ] test modelu na klipoch z dosky (`convert_audio.py` s prahom ~ −20…−25 dBFS → model)
 - [x] log-spektrum jedného rámca na MCU (Hann → FFT 512 → `log1p`) + porovnanie s Pythonom
+- [x] modul `audio` (rozhranie nezávislé od čipu) + šablóna pre F411RE
 - [ ] na finálnej doske: log-spektrogram (Hann → FFT 512 → `log1p`) + orezanie slova ako v `convert_audio.py`

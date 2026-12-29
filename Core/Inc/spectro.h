@@ -1,3 +1,8 @@
+/* spectro.h – log-spektrum jedneho ramca (Hann -> FFT 512 -> |X| -> log1p)
+ * Parametre podla notebooku timu (vetva NN-part, make_features):
+ *   frame_length = 512, fft_length = 512, periodic Hann,
+ *   nenormalizovana FFT, vstup = int16 / 32768, vystup log1p(|FFT|), 257 hodnot
+ */
 #ifndef SPECTRO_H
 #define SPECTRO_H
 
