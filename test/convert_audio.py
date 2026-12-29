@@ -2,10 +2,11 @@
 
 Setup: python -m pip install imageio-ffmpeg
 Run:   python convert_audio.py
-       python convert_audio.py --data-dir "path/to/data"
+       python convert_audio.py --data-dir "path/to/ogg" --output-dir "path/to/wav"
 
-WAV files are written beside the OGG originals. Existing WAV files are skipped.
-Only OGG files successfully converted and verified in this run are deleted.
+Reads test/data/<class>/*.ogg and writes data/<class>/*.wav by default.
+The OGG originals are never changed or deleted. Existing WAV files are skipped;
+delete a WAV file to convert its original again. Missing class folders are skipped.
 Speech boundaries use a simple energy threshold; listen to results before training.
 """
 
@@ -23,6 +24,13 @@ CLASS_NAMES = ("forward", "backward", "left", "right", "unknown", "noise")
 SAMPLE_RATE = 16000
 FRAME_SAMPLES = 320
 MARGIN_SAMPLES = 640
+# Speech threshold as a share of the loudest frame. Higher values are tried only
+# when the detected span exceeds one second (breath, room noise, a quiet tail).
+PEAK_SHARES = (0.03, 0.05, 0.08, 0.10)
+# Last resort: keep the loudest second if nearly all energy is inside it and
+# nothing loud is cut off. Clips made this way are reported as TRIMMED.
+MIN_ENERGY_INSIDE = 0.94
+MAX_PEAK_OUTSIDE = 0.25
 
 
 def find_ffmpeg(explicit_path):
@@ -59,8 +67,25 @@ def decode_audio(path, ffmpeg):
     return samples
 
 
-def fit_one_second(samples, is_noise, threshold_db):
-    if is_noise:
+def loudest_second(samples, energies, any_part):
+    """Return the loudest second, or None if it would cut off audible speech."""
+    frames = SAMPLE_RATE // FRAME_SAMPLES
+    powers = [rms * rms for rms in energies]
+    first = max(
+        range(max(1, len(samples) // FRAME_SAMPLES - frames + 1)),
+        key=lambda index: sum(powers[index:index + frames]),
+    )
+    inside = sum(powers[first:first + frames]) / sum(powers)
+    outside = max(energies[:first] + energies[first + frames:], default=0) / max(energies)
+    if not any_part and (inside < MIN_ENERGY_INSIDE or outside > MAX_PEAK_OUTSIDE):
+        return None
+    return samples[first * FRAME_SAMPLES:first * FRAME_SAMPLES + SAMPLE_RATE]
+
+
+def fit_one_second(samples, class_name, threshold_db):
+    """Return a one-second clip and whether it is a last-resort trim."""
+    trimmed = False
+    if class_name == "noise":
         start = max(0, (len(samples) - SAMPLE_RATE) // 2)
         clip = samples[start:start + SAMPLE_RATE]
     else:
@@ -68,19 +93,28 @@ def fit_one_second(samples, is_noise, threshold_db):
         for start in range(0, len(samples), FRAME_SAMPLES):
             frame = samples[start:start + FRAME_SAMPLES]
             energies.append(math.sqrt(sum(value * value for value in frame) / len(frame)))
-        threshold = max(32768 * 10 ** (threshold_db / 20), max(energies) * 0.03)
-        active = [index for index, rms in enumerate(energies) if rms > threshold]
-        if not active:
-            raise ValueError("No clear speech detected; check volume or --threshold-db.")
-        start = active[0] * FRAME_SAMPLES
-        end = min(len(samples), (active[-1] + 1) * FRAME_SAMPLES)
-        if end - start > SAMPLE_RATE:
-            raise ValueError("Detected speech exceeds one second; trim or re-record manually.")
-        margin = min(MARGIN_SAMPLES, (SAMPLE_RATE - (end - start)) // 2)
-        clip = samples[max(0, start - margin):min(len(samples), end + margin)]
+        for share in PEAK_SHARES:
+            threshold = max(32768 * 10 ** (threshold_db / 20), max(energies) * share)
+            active = [index for index, rms in enumerate(energies) if rms > threshold]
+            if not active:
+                raise ValueError("No clear speech detected; check volume or --threshold-db.")
+            start = active[0] * FRAME_SAMPLES
+            end = min(len(samples), (active[-1] + 1) * FRAME_SAMPLES)
+            if end - start <= SAMPLE_RATE:
+                break
+        else:
+            # Any part of an unknown word is still unknown speech.
+            clip = loudest_second(samples, energies, any_part=class_name == "unknown")
+            if clip is None:
+                raise ValueError("Detected speech exceeds one second; trim or re-record manually.")
+            trimmed = True
+        if not trimmed:
+            margin = min(MARGIN_SAMPLES, (SAMPLE_RATE - (end - start)) // 2)
+            clip = samples[max(0, start - margin):min(len(samples), end + margin)]
 
     padding = SAMPLE_RATE - len(clip)
-    return array("h", [0]) * (padding // 2) + clip + array("h", [0]) * (padding - padding // 2)
+    clip = array("h", [0]) * (padding // 2) + clip + array("h", [0]) * (padding - padding // 2)
+    return clip, trimmed
 
 
 def save_wav(path, samples):
@@ -101,12 +135,15 @@ def save_wav(path, samples):
             or audio.getnframes() != SAMPLE_RATE
             or len(audio.readframes(SAMPLE_RATE)) != SAMPLE_RATE * 2
         ):
-            raise OSError("Saved WAV verification failed; original OGG retained.")
+            raise OSError("Saved WAV verification failed; delete the WAV file and retry.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parent / "data")
+    parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parent / "data",
+                        help="Folder with OGG class folders (default: test/data).")
+    parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent.parent / "data",
+                        help="Folder for WAV class folders (default: data in the project root).")
     parser.add_argument("--ffmpeg", help="FFmpeg executable path, if not installed or bundled.")
     parser.add_argument(
         "--threshold-db", type=float, default=-50,
@@ -116,8 +153,8 @@ def main():
     if not -100 <= args.threshold_db <= 0:
         parser.error("--threshold-db must be between -100 and 0.")
     missing = [name for name in CLASS_NAMES if not (args.data_dir / name).is_dir()]
-    if missing:
-        parser.error(f"Missing class folders in {args.data_dir}: {', '.join(missing)}")
+    if len(missing) == len(CLASS_NAMES):
+        parser.error(f"No class folders found in {args.data_dir}")
     try:
         ffmpeg = find_ffmpeg(args.ffmpeg)
     except RuntimeError as error:
@@ -125,20 +162,24 @@ def main():
 
     converted = skipped = review = errors = 0
     for class_name in CLASS_NAMES:
+        if class_name in missing:
+            print(f"\n{class_name}: no folder in {args.data_dir}, skipped")
+            continue
         folder = args.data_dir / class_name
+        output_folder = args.output_dir / class_name
+        output_folder.mkdir(parents=True, exist_ok=True)
         recordings = sorted(path for path in folder.iterdir() if path.is_file() and path.suffix.lower() == ".ogg")
         print(f"\n{class_name}: {len(recordings)} OGG files")
         for source in recordings:
-            destination = source.with_suffix(".wav")
+            destination = output_folder / f"{source.stem}.wav"
             if destination.exists():
                 print(f"  SKIP {source.name}: {destination.name} already exists")
                 skipped += 1
                 continue
             try:
                 samples = decode_audio(source, ffmpeg)
-                clip = fit_one_second(samples, class_name == "noise", args.threshold_db)
+                clip, trimmed = fit_one_second(samples, class_name, args.threshold_db)
                 save_wav(destination, clip)
-                source.unlink()
             except ValueError as error:
                 print(f"  REVIEW {source.name}: {error}")
                 review += 1
@@ -152,7 +193,7 @@ def main():
                 print(f"  ERROR {source.name}: {error}")
                 errors += 1
             else:
-                print(f"  OK {source.name} -> {destination.name}; original OGG deleted")
+                print(f"  {'TRIMMED' if trimmed else 'OK'} {source.name} -> {destination.name}")
                 converted += 1
 
     print(f"\nConverted: {converted}; existing: {skipped}; review: {review}; errors: {errors}")

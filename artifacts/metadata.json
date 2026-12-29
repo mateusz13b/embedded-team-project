@@ -1,0 +1,2371 @@
+{
+  "class_names": [
+    "forward",
+    "backward",
+    "left",
+    "right",
+    "unknown"
+  ],
+  "spoken_commands": {
+    "forward": "dopredu",
+    "backward": "dozadu",
+    "left": "vľavo",
+    "right": "vpravo",
+    "unknown": null
+  },
+  "audio": {
+    "format": "mono 16-bit PCM WAV",
+    "sample_rate_hz": 16000,
+    "num_samples": 16000,
+    "pcm_scaling": "signed PCM16 divided by 32768",
+    "length_policy": "keep first 16000 samples, right-pad short clips with zeros"
+  },
+  "features": {
+    "type": "log1p STFT magnitude",
+    "frame_length": 512,
+    "frame_step": 256,
+    "fft_length": 512,
+    "window": "periodic Hann: 0.5 - 0.5 * cos(2 * pi * n / frame_length)",
+    "pad_end": false,
+    "fft_normalization": "unnormalized forward FFT",
+    "layout": "batch, time, frequency, channel",
+    "shape": [
+      61,
+      257,
+      1
+    ],
+    "normalization": "none"
+  },
+  "quantization": {
+    "input_dtype": "int8",
+    "input_scale": 0.0178314708173275,
+    "input_zero_point": -128,
+    "output_dtype": "int8",
+    "output_scale": 0.00390625,
+    "output_zero_point": -128,
+    "input_formula": "clip(round(feature / scale + zero_point), -128, 127)",
+    "output_formula": "(integer_output - zero_point) * scale"
+  },
+  "training": {
+    "seed": 42,
+    "epochs": 51,
+    "trained_on": "all files, including the validation split",
+    "tensorflow_version": "2.20.0",
+    "validation_run_accuracy": 0.9122806787490845,
+    "float_int8_agreement": 0.9948006932409013
+  },
+  "split": {
+    "train": [
+      {
+        "file": "forward\\audio_2026-12-14_12-52-55.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-12-37.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-58-30.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-55-14.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-03-43.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-49-38.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-18-54.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-19-47.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-10-02.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-17-45.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-10-36.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-54-41.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-56-59.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-53-22.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-11-39.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-04-20.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-17-49.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-11-07.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-13-21.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-18-11.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-56-29.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-58-00.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-15-39.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-05-14.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-51-40.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-20-39.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-08-14.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-12-50.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-06-45.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-14-33.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-14-37.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-15-49.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-09-03.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-06-09.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-13-24.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-07-54.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_19-00-11.wav",
+        "label": 0
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-15-26.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-05-43.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-55-26.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-19-02.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-58-40.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-08-02.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_14-28-27.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-17-56.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-00-21.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-06-53.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-06-59.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-53-34.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-14-46.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-58-07.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-52-42.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-10-41.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-54-08.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-08-19.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-12-58.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-51-47.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-50-55.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-05-10.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-49-29.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-03-34.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-56-02.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-11-13.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-13-28.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-17-57.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-05-24.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-15-33.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-18-18.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-57-03.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-13-31.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-14-03.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-11-43.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-06-25.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_18-15-58.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-04-28.wav",
+        "label": 1
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-04-58.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-09-43.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-18-25.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-53-08.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-17-52.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-11-48.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-53-45.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-15-34.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-49-57.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-05-37.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-18-52.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-54-57.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-13-35.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_14-28-37.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-14-52.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-13-15.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-11-19.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-04-44.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-54-18.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-20-04.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-56-43.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-58-55.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-05-53.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-12-55.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-21-00.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-08-18.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-52-35.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-55-38.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-07-07.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-19-52.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-51-21.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-03-25.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-56-09.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-13-38.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-07-08.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-52-01.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-10-48.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-14-53.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-14-10.wav",
+        "label": 2
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-06-01.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-00-28.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-13-07.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-11-25.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-11-56.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-15-48.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-49-50.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-18-46.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-55-42.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-13-41.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-18-03.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-55-02.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-07-00.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-08-11.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-14-58.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-56-48.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-05-31.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-52-29.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-53-52.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-04-35.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-14-14.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-20-00.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-20-08.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-10-21.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-07-11.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-18-32.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-57-16.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-05-05.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-12-33.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-51-00.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-03-16.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_14-29-08.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_19-14-47.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-06-41.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-13-46.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-56-16.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-56-39.wav",
+        "label": 3
+      },
+      {
+        "file": "unknown\\0f7266cf_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f7205ef_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\02ade946_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1aed7c6d_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1ba20be2_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a2b400e_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bfec55f_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d90d8e1_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f3f64d5_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1cbcc7a7_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c84a139_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_19-07-20.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b0ba6f1_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e6e36c9_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c540988_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c6e5447_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b459024_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a073312_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2d3c8dcb_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d6d7360_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a673010_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b7ee1a0_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2a89ad5c_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_04.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b63157b_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e17f595_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a9afd33_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\00f0204f_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b77ee66_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b5ba788_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e6e36c9_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1fe4c891_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aec99ec_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ea9c8ce_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c6e5447_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d82fd99_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0fa1e7a9_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2b3f509b_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d6d7360_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b4c9b89_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_20.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1aed7c6d_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b7ee1a0_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e4064b8_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f50ad_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_04.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_19-04-54.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b42b551_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c2ca723_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d393936_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1bb6ed89_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2a0b413e_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_23.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b88bf70_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bd689d7_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2c7c33e8_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e02ffc5_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\silence_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2b42e7a2_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1dc86f91_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e6e36c9_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01bcfc0c_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1f3bece8_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a073312_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f46028a_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bde966a_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e6e36c9_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1dc86f91_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d90d8e1_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a73dcd1_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c09f202_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f4fac_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aec99ec_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_16.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_16_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b40aa8e_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\02fcd241_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\00f0204f_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1daa5ada_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d85a428_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cc6b0b0_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01bcfc0c_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\00f0204f_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1aed7c6d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bd689d7_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ba018fc_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f50ad_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a994c9f_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_18-15-10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2a1f4853_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c2d2ffa_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cb74144_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f50ad_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1acc97de_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\silence_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a2b400e_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e02ffc5_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a994c9f_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b56bcfe_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f46028a_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a994c9f_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f46028a_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b42b551_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1acc97de_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b42b551_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e31353f_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d53e045_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e02ffc5_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\silence_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e5193e6_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_18_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1daa5ada_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d6d7360_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a4259c3_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2c7c33e8_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01d22d03_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_22.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1cec8d71_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c84a139_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01d22d03_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e02ffc5_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1afd49bf_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ba018fc_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1bb6ed89_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2b715941_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e5193e6_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_22_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f7266cf_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f7266cf_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f7266cf_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ac15fe9_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b7ee1a0_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a7c2a8d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b09edd3_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a196374_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1ed0b13d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cb74144_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1ecfb537_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ab3b47d_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c1060b1_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d82fd99_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_04.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01bb6a2a_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c40e715_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a5636ca_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d53e045_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2c6446f7_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2c6d3924_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c1060b1_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d2bcf9d_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1acc97de_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b5ba788_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b56bcfe_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_21.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_20_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_18-11-32.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_18-14-53.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b42b551_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ac15fe9_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aca1e72_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ea9c8ce_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b5ba788_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e9e6bdd_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c50d874_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1bb574f9_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b0ba6f1_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a196374_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d6d7360_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0e6e36c9_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_18-14-59.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1fe4c891_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c84a139_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\01d22d03_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\silence_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a4259c3_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b139000_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f2442b6_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_02_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\audio_2026-12-13_19-15-19.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ff728b5_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1d1fe0a0_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d90d8e1_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a994c9f_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f4fac_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aca1e72_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b18600d_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b627376_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d82fd99_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ba018fc_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2a89ad5c_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cb74144_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_05.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c45ceb2_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0a196374_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_04.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2b3f509b_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bd689d7_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b09edd3_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1bb574f9_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b18600d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f3f64d5_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c84a139_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f250098_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1dc86f91_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_19.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_15.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b7ee1a0_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_00.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2ad772d6_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_04.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ea9c8ce_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d90d8e1_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_04.wav",
+        "label": 4
+      }
+    ],
+    "validation": [
+      {
+        "file": "forward\\audio_2026-12-14_12-55-53.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-06-52.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_14-28-20.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-52-47.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-54-00.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_12-50-50.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-13-58.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-14_13-05-36.wav",
+        "label": 0
+      },
+      {
+        "file": "forward\\audio_2026-12-13_18-18-04.wav",
+        "label": 0
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-20-47.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-54-46.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-10-08.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-20-09.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-09-09.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-56-34.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_12-53-01.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-14_13-12-41.wav",
+        "label": 1
+      },
+      {
+        "file": "backward\\audio_2026-12-13_19-14-40.wav",
+        "label": 1
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-10-14.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_14-29-04.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-56-47.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_18-16-05.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-15-55.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-06-34.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-13_19-00-35.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_12-57-09.wav",
+        "label": 2
+      },
+      {
+        "file": "left\\audio_2026-12-14_13-08-28.wav",
+        "label": 2
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-08-32.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-52-11.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-54-24.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-13_18-58-48.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-10-53.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-09-50.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_13-13-01.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_12-53-15.wav",
+        "label": 3
+      },
+      {
+        "file": "right\\audio_2026-12-14_14-28-44.wav",
+        "label": 3
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a994c9f_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1ba20be2_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d82fd99_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_18.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ba018fc_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2b5e346d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_10.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b627376_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cd323ec_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_14_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b88bf70_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_08_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_13.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b57a6ed_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c6e5447_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ab3b47d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1ffd513b_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_01.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1cec8d71_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c40e715_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2bd2cad5_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0eb48e10_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d90d8e1_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1dc86f91_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a0f9c63_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0b7ee1a0_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ac15fe9_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0c09f202_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_14.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_00_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_03.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1acc97de_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_08.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_dude_miaowing_09.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aa787cf_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a6eca98_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_06.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2c6d3924_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1e31353f_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1c3f4fac_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_07.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f46028a_nohash_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1a9afd33_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cb74144_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f46028a_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0d2bcf9d_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2ad772d6_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f250098_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_06_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b18600d_nohash_2.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b42b551_nohash_1.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_pink_noise_02.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_12_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_white_noise_11.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0ba018fc_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_doing_the_dishes_17.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_running_tap_04_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_10_quiet.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\2aca1e72_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1dc86f91_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1b835b87_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0bfec55f_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\1aeef15e_nohash_0.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0f7266cf_nohash_4.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\silence_3.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\noise_exercise_bike_12.wav",
+        "label": 4
+      },
+      {
+        "file": "unknown\\0cd323ec_nohash_1.wav",
+        "label": 4
+      }
+    ]
+  }
+}
