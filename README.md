@@ -20,9 +20,13 @@ mikrofón MAX9814 ──► ADC1 (PA0) ──► DMA ──► adc_buf[512] ─�
                         ▲
                  TIM2 TRGO 16 kHz
 ```
-> **Pre ďalších členov tímu:** hotová časť je zabalená do modulu `audio` s jednoduchým rozhraním – pozri [Štruktúra kódu a integrácia](#štruktúra-kódu-a-integrácia). Kroky 1–9a nižšie opisujú, **ako** a **prečo** vznikla; úryvky kódu v nich ukazujú vývoj (pôvodne všetko v `main.c`), finálna podoba je v `audio.c` / `audio_port_f3.c`.
+### Ako čítať tento README
+1. **[Hardvér a zapojenie](#hardvér)** – čo je pripojené kam.
+2. **[Kompletné nastavenia v CubeMX](#kompletné-nastavenia-v-cubemx-ioc)** – všetko, čo je nastavené v `mic_acquisition.ioc`, na jednom mieste (hodnota, prečo, v ktorom kroku vznikla).
+3. **[Postup vývoja – kroky 1 až 9a](#postup-vývoja)** – v poradí, ako sme to robili: prečo krok, čo sa nastavilo, kód a **overenie**. Overovacie výpisy (`hello mic`, `1 s`, hodnoty ADC, `TC/s`, min/max) boli **dočasné testy** – vo finálnom kóde už nie sú.
+4. **[Krok 10 – zabalenie do modulu](#krok-10--zabalenie-do-modulu-audio)** – ako sa kód z `main.c` presunul do funkcií modulu `audio` a ako ho použiť na inej doske.
 
-Každý krok nižšie pridáva jeden článok tejto reťaze. Ku každému je uvedené **prečo** ho potrebujeme, **čo** sme nastavili/napísali, **čo robí** kód a **odkiaľ** hodnoty pochádzajú.
+> **Pre ďalších členov tímu:** na prevzatie stačí krok 10 a nastavenia CubeMX.
 
 ## Hardvér
 
@@ -47,6 +51,105 @@ Táto doska slúži ako **vývojová** – finálna integrácia prebehne na dosk
 | UART | cez USB kábel | PA2 (TX), PA15 (RX) | na doske prepojené so ST-LINK, ktorý funguje ako prevodník USB ↔ UART (virtuálny COM port) – žiadne káble |
 
 Zdroj: používateľská príručka dosky **UM1956** (Nucleo-32) – tabuľka pinov (A0 = PA0, D2 = PA12, VCP = PA2/PA15).
+
+---
+
+## Kompletné nastavenia v CubeMX (.ioc)
+
+Všetko nižšie je uložené v `mic_acquisition.ioc` (súbor nastavení CubeMX). Kód periférií (`adc.c`, `tim.c`, `usart.c`, `gpio.c`, `dma.c`) z neho **generuje** CubeMX tlačidlom *Generate Code* – preto sa nastavenia menia v `.ioc`, nie ručne v týchto súboroch (pri ďalšom generovaní by sa prepísali). Vlastný kód je len v blokoch `USER CODE BEGIN … END` a vo vlastných súboroch (`audio*.c`, `spectro.c`), ktoré CubeMX nemení.
+
+### Projekt (Project Manager)
+| Nastavenie | Hodnota | Prečo |
+|---|---|---|
+| Doska / MCU | NUCLEO-F303K8 / STM32F303K8T6 (LQFP32) | pridelená doska |
+| Toolchain / IDE | **STM32CubeIDE** | projekt sa otvára a prekladá v CubeIDE (nie EWARM/Keil) |
+| Firmware package | STM32Cube FW_F3 V1.11.6 | knižnica drivers pre F3 |
+| Code Generator → *Generate peripheral initialization as a pair of .c/.h files* | **zapnuté** | každá periféria vo vlastnom súbore (`usart.c`, `adc.c`…), prehľadnejšie |
+| Code Generator → *Copy only the necessary library files* | zapnuté | menší projekt |
+| Advanced Settings → Driver Selector | **LL** pre RCC, GPIO, DMA, ADC, USART, TIM | tenká vrstva nad registrami, ako na cvičeniach VRS (namiesto HAL) |
+| Heap / Stack | 0x200 / 0x400 | predvolené |
+
+### Hodiny (Clock Configuration)
+| Nastavenie | Hodnota | Prečo |
+|---|---|---|
+| Zdroj | **HSI 8 MHz** → /2 → PLL ×16 | bez externého kryštálu |
+| SYSCLK, HCLK (AHB /1) | **64 MHz** | maximum, ktoré dá HSI cez PLL |
+| APB1 prescaler | **/2 → 32 MHz** | APB1 smie mať max. 36 MHz (datasheet) |
+| APB1 Timer clocks | **64 MHz** (×2, lebo prescaler ≠ 1) | z tejto hodnoty sa počíta ARR časovača TIM2 |
+| APB2 | /1 → 64 MHz | |
+| ADC12 clock | PLL /1 = 64 MHz (`LL_RCC_ADC12_CLKSRC_PLL_DIV_1`) | asynchrónne hodiny ADC |
+
+### Piny (Pinout)
+| Pin MCU | Na doske | Funkcia v CubeMX | Nastavenie | Krok |
+|---|---|---|---|---|
+| PA0 | A0 | **ADC1_IN1** | IN1 Single-ended | 4 |
+| PA2 | (ST-LINK) | **USART2_TX** | Asynchronous, AF7 | 1 |
+| PA15 | (ST-LINK) | **USART2_RX** | Asynchronous, AF7 | 1 |
+| PA12 | D2 | **GPIO_Input** | **Pull-up** | 2 |
+| PA13 / PA14 | (ST-LINK) | SYS_JTMS-SWDIO / SYS_JTCK-SWCLK | Serial Wire | 1 |
+
+Mapovanie pinov dosky (A0, D2) na piny MCU: príručka **UM1956** (Nucleo-32). Žlté výstrahy „Partly disabled conflict“ pri SYS, USART2 a TSC sú v poriadku – hovoria len, že niektoré iné režimy (JTAG, CTS, dotykové tlačidlá) nemajú voľné piny; tie nepoužívame.
+
+### System Core
+| Periféria | Nastavenie | Hodnota | Prečo |
+|---|---|---|---|
+| **SYS** | Debug | **Serial Wire** | PA13/PA14 vyhradené pre programátor ST-LINK |
+| **GPIO** | PA12 | Input, **Pull-up** | uvoľnené tlačidlo = 1, stlačené (spojené s GND) = 0; bez pull-up by pin „visel vo vzduchu“ |
+| **DMA** | ADC1 → DMA1 Channel 1 | Peripheral To Memory, **Circular**, Priority Low | nepretržitý tok vzoriek do RAM (krok 5) |
+| | Increment Address | Memory ✓, Peripheral ✗ | z jedného registra DR do poľa |
+| | Data Width | Half Word / Half Word | 12-bit výsledok sa nezmestí do bajtu |
+| **NVIC** | Priority Group | 4 bity preemption | predvolené |
+| | DMA1 channel1 global interrupt | **Enabled**, priorita 0 | prerušenia HT/TC (polovica / koniec bufferu) |
+| | SysTick | Enabled, priorita 15 | `LL_mDelay` |
+
+### Analog → ADC1
+| Nastavenie | Hodnota | Prečo |
+|---|---|---|
+| Mode | IN1 Single-ended | mikrofón na PA0 |
+| Resolution | **12 bit** (0–4095) | plné rozlíšenie |
+| Data Alignment | Right | hodnota priamo ako číslo 0–4095 |
+| Scan / Continuous / Discontinuous | vypnuté (*Single*) | jeden kanál, jeden prevod na každý trigger |
+| **DMA Continuous Requests** | **Enable** | DMA dostáva požiadavku po každom prevode stále, nielen raz |
+| Overrun | **Data overwritten** | pri pretečení sa stará hodnota prepíše (nič sa nezasekne) |
+| Clock | Asynchronous, /1 | 64 MHz z PLL |
+| **External Trigger Conversion Source** | **Timer 2 Trigger Out event** | ADC meria na takt TIM2 = 16 kHz (krok 4) |
+| External Trigger Edge | **Rising** | |
+| Rank 1 → Channel / **Sampling Time** | Channel 1 / **61.5 Cycles** | kondenzátor ADC sa stihne nabiť cez výstupný odpor mikrofónu; prevod (61.5 + 12.5) / 64 MHz ≈ 1,2 µs ≪ 62,5 µs |
+
+> **Pozor:** v Parameter Settings sú dve podobné polia – *Sampling Time* (to je naše, Rank 1) a *Sampling Time OPAMP* (pre interný operačný zosilňovač, nepoužívame). Najprv sme omylom zmenili druhé a v kóde zostalo 1.5 cyklu.
+
+### Timers → TIM2
+| Nastavenie | Hodnota | Prečo |
+|---|---|---|
+| Clock Source | Internal Clock | 64 MHz z APB1 Timer clocks |
+| Prescaler (PSC) | **0** | |
+| Counter Mode | Up | |
+| Counter Period (ARR) | **3999** | f = 64 000 000 / ((0+1)·(3999+1)) = **16 000 Hz** (vzorec RM0316, časovače) |
+| auto-reload preload | Disable | predvolené |
+| **Trigger Output (TRGO)** | **Update Event** | pri každom pretečení pošle impulz do ADC |
+
+### Connectivity → USART2
+| Nastavenie | Hodnota | Prečo |
+|---|---|---|
+| Mode | **Asynchronous** | UART; PA2/PA15 sú na doske prepojené so ST-LINK (virtuálny COM port, UM1956) |
+| Hardware Flow Control | Disable | CTS/RTS netreba |
+| **Baud Rate** | **921600 Bits/s** | zvuk = 16 000 × 2 B × 10 bitov ≈ 320 kbit/s; 115200 nestačí |
+| Word Length / Parity / Stop Bits | 8 bit / None / 1 (**8N1**) | terminál a `pyserial` musia mať to isté |
+| Data Direction | Receive and Transmit | príjem príkazov `r`/`f`, vysielanie zvuku |
+| Over Sampling | 16 | predvolené |
+
+### Čo CubeMX nevygeneruje (dopísané ručne)
+CubeMX periférie len **nastaví**, nespustí. Ručne (dnes vo funkcii `audio_port_start()`, krok 10) treba:
+1. kalibráciu ADC (`ADCAL`) – len pri vypnutom ADC,
+2. zapnutie ADC (`ADEN`) a čakanie na `ADRDY`,
+3. adresy a dĺžku DMA (`ConfigAddresses`, `SetDataLength`), povolenie prerušení HT/TC, zapnutie kanála,
+4. `ADSTART` (ADC začne čakať na triggery) a spustenie TIM2 (`EnableCounter`).
+
+---
+
+## Postup vývoja
+
+Kroky v poradí, ako vznikali. Každý pridáva jeden článok reťaze; ku každému je **prečo**, **čo** sa nastavilo/napísalo, **čo robí** kód, **odkiaľ** sú hodnoty a **ako sme to overili**. Úryvky kódu ukazujú stav v danom kroku (pôvodne v `main.c`); kde je kód dnes, ukazuje [krok 10](#krok-10--zabalenie-do-modulu-audio).
 
 ---
 
@@ -377,6 +480,7 @@ else
 Jedno stlačenie = jeden súbor so slovom (ticho má úroveň ≈ ±3500, reč ≈ ±15 000).
 
 **Zistené problémy:**
+- Nahrávania sa spúšťali samy, aj keď sa tlačidla nikto nedotkol. **Hlavná príčina:** PA12 sa pri jednom z generovaní stratil z `.ioc` – pin nebol nastavený ako vstup s **pull-up**, „visel vo vzduchu“ a čítal náhodné 0/1. Riešenie: v CubeMX PA12 → GPIO_Input + Pull-up (pozri [nastavenia CubeMX](#kompletné-nastavenia-v-cubemx-ioc)).
 - 4-pinové tlačidlo má vnútri dvojice pinov spojené natrvalo. Ak sú oba vodiče na jednej dvojici, tlačidlo je „stlačené“ stále → nahrávania sa spúšťajú sami. Riešenie: vodiče na **diagonálne** piny (vždy rôzne dvojice).
 - Hodnota **−24 000** = (0 − 1499) · 16 → ADC na 0 V, signál orezaný. Príčina: cvaknutie tlačidla na tom istom breadboarde sa prenesie do mikrofónu ako silný úder. Riešenie: tlačidlo ďalej od mikrofónu, prípadne oneskoriť začiatok nahrávania o ~100 ms.
 
@@ -440,13 +544,69 @@ Cas vypoctu na MCU: 948399 cyklov = 14.82 ms (rozpocet: 16 ms na ramec)
 
 ---
 
-## Štruktúra kódu a integrácia
+## Krok 10 – Zabalenie do modulu `audio`
 
-### Prečo modul
-Pôvodne bola celá logika v `main.c` – na prenos do iného projektu by ju bolo treba vyberať po kúskoch a rozumieť každému riadku. Preto je rozdelená na:
-- časť **nezávislú od čipu** (buffer, offset, int16, tlačidlo) – kopíruje sa bez zmeny,
-- malú **hardvérovú časť** (ADC, DMA, časovač, príznaky prerušení) – jediné miesto, ktoré sa mení pri inom čipe.
+### Prečo
+Po kroku 9a bola celá logika v `main.c` – na prenos do iného projektu (finálna doska kolegov) by ju bolo treba vyberať po kúskoch a rozumieť každému riadku. Preto sme kód **nezmenili, ale presunuli do funkcií**: logika do `audio.c`, hardvér do `audio_port_f3.c`. Správanie je rovnaké – overené znova cez `record.py`, `record_clips.py` a `verify_fft.py`.
 
+### Čo sa kam presunulo
+| Čo robí | Predtým (kroky 4–8) | Teraz |
+|---|---|---|
+| Buffery `adc_buf`, `pcm`, príznaky polovíc | `main.c` · globálne premenné (PV) | `audio.c` · `static` (zvonka neviditeľné) |
+| Kalibrácia, zapnutie ADC, DMA, štart TIM2 | `main.c` · USER CODE 2 | `audio_port_f3.c` · **`audio_port_start(buf, len)`** |
+| Príznaky HT/TC v prerušení | `stm32f3xx_it.c` · `half_ready = 1` / `full_ready = 1` | `stm32f3xx_it.c` volá **`audio_port_dma_irq()`** → tá volá **`audio_on_dma(0/1)`** v `audio.c` |
+| Meranie DC offsetu | `main.c` · USER CODE 2 | `audio.c` · **`audio_init()`** |
+| Výber hotovej polovice + `process_half` (−offset, ×16, saturácia) | `main.c` · USER CODE 0 a 3 | `audio.c` · **`audio_poll()`** |
+| Ochrana tlačidla proti zákmitom | `main.c` · USER CODE 3 | `audio.c` · `update_button()` + **`audio_button_pressed()`** |
+| Čítanie pinu PA12 | `main.c` · USER CODE 3 | `audio_port_f3.c` · **`audio_port_button_raw()`** |
+| Príkazy `r`/`f`, nahrávanie do PC, test spektra | `main.c` | ostali v `main.c` (testovacia aplikácia) |
+| Počítadlo stratených blokov | – | `audio.c` · **`audio_overruns()`** (nové) |
+
+Premenované: `half_ready` / `full_ready` → pole `ready[0]` / `ready[1]` (prerušenie potom zapíše len `ready[half] = 1`); `ADC_BUF_LEN` → `BUF_LEN` = `2 × AUDIO_BLOCK` = 512.
+
+Príklad – meranie offsetu predtým a teraz (rovnaká logika):
+```c
+/* predtým: main.c, USER CODE 2 */        /* teraz: audio.c */
+/* ... 13 riadkov spustenia HW ... */      void audio_init(void)
+LL_TIM_EnableCounter(TIM2);                {
+while (!full_ready);                           audio_port_start(adc_buf, BUF_LEN);
+full_ready = 0;                                while (!ready[1]);
+uint32_t sum = 0;                              uint32_t sum = 0;
+for (i = 0; i < ADC_BUF_LEN; i++)              for (i = 0; i < BUF_LEN; i++)
+    sum += adc_buf[i];                             sum += adc_buf[i];
+dc_offset = sum / ADC_BUF_LEN;                 dc_offset = sum / BUF_LEN;
+half_ready = 0;                                ready[0] = ready[1] = 0;
+                                               overruns = 0;
+                                           }
+```
+
+### Výsledný `main.c`
+```c
+/* USER CODE BEGIN 2 */
+audio_init();                                   // ADC + DMA + TIM2, zmeranie offsetu
+
+/* USER CODE BEGIN 3 */
+/* príkazy z PC 'r' / 'f' – ako v krokoch 7 a 9a */
+const int16_t *blk = audio_poll();              // 256 nových vzoriek alebo NULL
+if (blk)
+{
+    if (audio_button_pressed() && rec_left == 0) rec_left = REC_SAMPLES;
+    if (f_req)    { /* 2 bloky → rámec 512 → spectro_frame → UART */ }
+    if (rec_left) { /* blk → UART (nahrávanie do PC) */ }
+}
+```
+A v `stm32f3xx_it.c`, v `DMA1_Channel1_IRQHandler`: jediný riadok `audio_port_dma_irq();`.
+
+### Tri vrstvy
+```
+main.c            aplikácia (tu: nahrávanie do PC a test spektra; u kolegu: model a displej)
+   │ volá
+audio.h           dohoda: audio_init, audio_poll, audio_button_pressed, audio_overruns
+audio.c           logika: dvojitý buffer, offset, int16, tlačidlo – žiadny register
+   │ audio_port.h (3 funkcie)
+audio_port_f3.c   hardvér F303: ADC1, DMA1 Ch1, TIM2, PA12     ← jediné, čo sa mení pre iný čip
+audio_port_f4.c   hardvér F411: ADC1, DMA2 Stream0, TIM2, PC13
+```
 Ak zvuk nefunguje, chyba je v module audio alebo v `audio_port_*.c`; ak zvuk funguje a výsledok nie, chyba je ďalej v reťazi (spektrum, model, displej).
 
 ### Súbory
