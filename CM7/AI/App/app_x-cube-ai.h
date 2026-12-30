@@ -41,14 +41,20 @@ int post_process(void);
 stai_return_code aiRun(void);
 
 /* USER CODE BEGIN includes */
+
+#include "audio.h"
+#include "spectro.h"
+
+
 typedef enum {
     CMD_DOPREDU = 0,
     CMD_DOZADU  = 1,
     CMD_VLAVO   = 2,
     CMD_VPRAVO  = 3,
-    CMD_UNKNOWN = 4,
-    CMD_NOISE   = 5
+    CMD_NOISE = 4,
 } voice_cmd_t;
+
+extern volatile voice_cmd_t g_last_cmd;
 /* USER CODE END includes */
 
 #ifdef __cplusplus

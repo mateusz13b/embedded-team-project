@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "app_x-cube-ai.h"
+#include "audio.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -136,49 +137,47 @@ Error_Handler();
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
-  MX_GPIO_Init();
   /* USER CODE BEGIN 2 */
-  STM32CubeAI_Studio_AI_Init();
+  MX_GPIO_Init();
+    gpio_led_init();
+    STM32CubeAI_Studio_AI_Init();
+    audio_init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  int last_cmd = -1;
+  int rc = -1;
   while (1)
   {
+	  rc = acquire_and_process_data();
+	        if (rc == 0) {
+	            if (aiRun() == STAI_SUCCESS) {
+	                post_process();
+	                switch (g_last_cmd)
+	                {
+	                    case CMD_DOPREDU:
+	                        break;
+	                    case CMD_DOZADU:
+	                        break;
+	                    case CMD_VLAVO:
+	                        break;
+	                    case CMD_VPRAVO:
+	                        break;
+	                    case CMD_NOISE:
+	                    default:
+	                        break;
+	                }
+	            }
+	        }
+	        else{
+	        	g_last_cmd = CMD_NOISE;
+	        }
     /* USER CODE END WHILE */
-	  if(acquire_and_process_data() == 0){
-	    if(aiRun()==STAI_SUCCESS){
 
-	    	post_process();
-	    	switch (last_cmd)
-	    	{
-	    		case CMD_DOPREDU:
-
-	    		break;
-
-	    		case CMD_DOZADU:
-
-	    		break;
-
-	    		case CMD_VLAVO:
-
-	    		break;
-
-	    		case CMD_VPRAVO:
-	    		break;
-
-	    		case CMD_UNKNOWN:
-	    		case CMD_NOISE:
-	    		default:
-
-	    		break;
-	    	}
-	    }
-	}
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
+
 }
 
 /**
@@ -239,6 +238,7 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+
 }
 
 /* USER CODE BEGIN 4 */

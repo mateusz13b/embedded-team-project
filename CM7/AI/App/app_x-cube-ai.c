@@ -34,7 +34,33 @@
 #include "aiTestUtility.h"
 
 /* USER CODE BEGIN includes */
+#include <math.h>
+
+#define AI_IN_FRAMES     61u
+#define AI_IN_BINS       SPEC_BINS /* 257 */
+#define AI_IN_SCALE      0.0178314708173275f
+#define AI_IN_ZERO_POINT (-128)
+
+
+
+
  __attribute__((weak)) UART_HandleTypeDef huart3;
+ volatile voice_cmd_t g_last_cmd = CMD_NOISE;
+
+ static int16_t  frame[SPEC_N];
+ static float    spec[SPEC_BINS];
+ static uint32_t frame_fill = 0;
+ static uint32_t frame_idx  = 0;
+ static uint8_t  recording  = 0;
+
+
+ static int8_t quantize_s8(float x)
+ {
+     float q = (x / AI_IN_SCALE) + (float)AI_IN_ZERO_POINT;
+     if (q > 127.0f)  return 127;
+     if (q < -128.0f) return -128;
+     return (int8_t)lroundf(q);
+ }
 /* USER CODE END includes */
 
 /* Storage -------------------------------------------------------------------*/
@@ -157,6 +183,8 @@ int aiDeinit(void) {
 /*
  * Run inference
  */
+
+
 stai_return_code aiRun() {
   stai_return_code ret_code;
 
@@ -192,7 +220,6 @@ stai_return_code aiRun() {
   LC_PRINT(" CPU cycles      : %" PRIu32 "\r\n", end_dwt);
   LC_PRINT(" CPU cycles (avg): %" PRIu32 "\r\n", total_cycles / ++inference_nb);
   LC_PRINT(" Sleep for 5s...\r\n");
-  HAL_Delay(5000);
 
   return ret_code;
 }
@@ -209,12 +236,52 @@ int acquire_and_process_data()
   }
 
   */
-
 	int8_t *in_buf = (int8_t *)stai_input[0];
-	if(in_buf != NULL){
-		//funtion from Katya
-	}
-  return 0;
+	  if (in_buf == NULL || in_length < (AI_IN_FRAMES * AI_IN_BINS)) {
+	      return -1;
+	  }
+
+	  if (audio_button_pressed() && !recording) {
+	      recording  = 1;
+	      frame_fill = 0;
+	      frame_idx  = 0;
+	  }
+
+	  if (!recording) {
+	      return 1;
+	  }
+
+	  const int16_t *blk = audio_poll();
+	  if (!blk) {
+	      return 1;
+	  }
+
+	  uint32_t copy_n = AUDIO_BLOCK;
+	  if (frame_fill + copy_n > SPEC_N) {
+	      copy_n = SPEC_N - frame_fill;
+	  }
+	  memcpy(&frame[frame_fill], blk, copy_n * sizeof(int16_t));
+	  frame_fill += copy_n;
+
+	  if (frame_fill < SPEC_N) {
+	      return 1;
+	  }
+
+	  frame_fill = 0;
+	  spectro_frame(frame, spec);
+
+	  for (uint32_t k = 0; k < AI_IN_BINS; k++) {
+	      in_buf[frame_idx * AI_IN_BINS + k] = quantize_s8(spec[k]);
+	  }
+	  frame_idx++;
+
+	  if (frame_idx < AI_IN_FRAMES) {
+	      return 1;
+	  }
+
+	  frame_idx = 0;
+	  recording = 0;
+	  return 0;
   /* USER CODE END acquire_and_process_data */
 }
 
@@ -228,35 +295,34 @@ int post_process()
   }
 
   */
-	int last_cmd = -1;
-	const int num_classes = 6;
-		const int8_t *out_buf = (const int8_t *)stai_output[0];
-		if (out_buf == NULL) {
-		        last_cmd = CMD_NOISE;
-		        return -1;
-		}
+	const int num_classes = 5;
+	  const int8_t *out_buf = (const int8_t *)stai_output[0];
+	  if (out_buf == NULL) {
+	      g_last_cmd = CMD_NOISE;
+	      return -1;
+	  }
 
-		int best_idx = 0;
-		int8_t best_val = out_buf[0];
+	  int best_idx = 0;
+	  int8_t best_val = out_buf[0];
 
-		for (int i = 1; i < num_classes; i++) {
-		    if (out_buf[i] > best_val) {
-		       best_val = out_buf[i];
-		       best_idx = i;
-		    }
-		}
+	  for (int i = 1; i < num_classes; i++) {
+	      if (out_buf[i] > best_val) {
+	          best_val = out_buf[i];
+	          best_idx = i;
+	      }
+	  }
 
-		const int8_t min_confidence = 20;
-		if (best_val < min_confidence) {
-		    last_cmd = CMD_NOISE;
-		    return 0;
-		}
+	  const int8_t min_confidence = 20;
+	  if (best_val < min_confidence) {
+	      g_last_cmd = CMD_NOISE;
+	      return 0;
+	  }
 
-	  last_cmd = (voice_cmd_t)best_idx;
+	  g_last_cmd = (voice_cmd_t)best_idx;
 	  return 0;
 	  /* USER CODE END post_process */
 }
-  /* USER CODE END post_process */
+
 
 
 
